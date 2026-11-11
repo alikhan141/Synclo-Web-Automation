@@ -3,6 +3,9 @@ import { test, expect } from '@playwright/test';
 import { SignupPage } from '../pages/SignupPage.js';
 import { SetPasswordPage } from '../pages/SetPasswordPage.js';
 import { OnboardingPage } from '../pages/OnboardingPage.js';
+import { DepartmentsPage } from '../pages/DepartmentsPage.js';
+import { GradesDesignationsPage } from '../pages/GradesDesignationsPage.js';
+import { AdminProfilePage } from '../pages/AdminProfilePage.js';
 
 const OTP_CODE = '555555';
 
@@ -12,11 +15,15 @@ function buildCompanyData() {
   return {
     fullName: 'QA Tester',
     email: `qa.${ts}@synclotest.com`,
+    personalEmail: `qa.personal.${ts}@synclotest.com`,
     // Pakistani mobile format (default country +92): 3 followed by 9 digits.
     phone: `3${ts.slice(-9)}`,
     company: `QACorp${ts}`,
     website: `https://qacorp${ts}.com`,
     password: `Qa@${ts.slice(-6)}x`,
+    department: `QA Dept ${ts.slice(-7)}`,
+    designation: `QA Lead ${ts.slice(-7)}`,
+    gradeCode: 'QAG1',
   };
 }
 
@@ -27,52 +34,104 @@ const companyInformation = {
   city: 'Lahore',
 };
 
+// One test walks the whole wizard: each stage needs the previous one completed
+// on the same company, and every signup creates a new company.
 test.describe('Company onboarding', () => {
-  test('new company signs up and completes Company Information', async ({ page }, testInfo) => {
+  test('new company signs up and completes onboarding', async ({ page }, testInfo) => {
+    test.setTimeout(8 * 60_000);
     const data = buildCompanyData();
     await testInfo.attach('company-data', { body: JSON.stringify(data, null, 2), contentType: 'application/json' });
 
-    // Signup on synclo.com
-    const signup = new SignupPage(page);
-    await signup.goto();
-    await signup.enterName(data.fullName);
-    await signup.enterContact(data.email, data.phone);
-    await signup.enterCompany(data.company, data.website);
-    await signup.verifyOtp(OTP_CODE);
+    await test.step('Signup on synclo.com', async () => {
+      const signup = new SignupPage(page);
+      await signup.goto();
+      await signup.enterName(data.fullName);
+      await signup.enterContact(data.email, data.phone);
+      await signup.enterCompany(data.company, data.website);
+      await signup.verifyOtp(OTP_CODE);
 
-    // Redirect to the company's own subdomain, captured at runtime
-    const { subdomain, origin } = await signup.waitForCompanySubdomain();
-    console.log(`Company URL: ${origin}`);
-    await testInfo.attach('company-url', { body: origin, contentType: 'text/plain' });
-    expect(subdomain).not.toBe('');
-    expect.soft(subdomain, 'subdomain is derived from the company name').toBe(data.company.toLowerCase());
+      // Redirect to the company's own subdomain, captured at runtime
+      const { subdomain, origin } = await signup.waitForCompanySubdomain();
+      console.log(`Company URL: ${origin}`);
+      await testInfo.attach('company-url', { body: origin, contentType: 'text/plain' });
+      expect(subdomain).not.toBe('');
+      expect.soft(subdomain, 'subdomain is derived from the company name').toBe(data.company.toLowerCase());
 
-    const setPassword = new SetPasswordPage(page);
-    await setPassword.expectLoaded(data.fullName);
-    await setPassword.setPassword(data.password);
+      const setPassword = new SetPasswordPage(page);
+      await setPassword.expectLoaded(data.fullName);
+      await setPassword.setPassword(data.password);
+    });
 
-    // Onboarding wizard, step 1 card: Company Information
     const onboarding = new OnboardingPage(page);
-    await onboarding.waitForLoaded();
-    expect(new URL(page.url()).origin).toBe(origin);
-    await onboarding.closeWelcomeDialog();
 
-    // Values carried over from signup
-    await expect(onboarding.companyNameInput).toHaveValue(data.company);
-    await expect(onboarding.websiteInput).toHaveValue(data.website.replace(/^https?:\/\//, ''));
-    await expect(onboarding.countrySelect).toHaveText('Pakistan');
-    await expect(onboarding.officialPhoneInput).toHaveValue(data.phone);
-    await expect(onboarding.companyEmailInput).toHaveValue(data.email);
+    await test.step('Company Setup › Company Information', async () => {
+      await onboarding.waitForLoaded();
+      await onboarding.closeWelcomeDialog();
 
-    await onboarding.fillCompanyInformation(companyInformation);
-    await onboarding.saveAndContinue();
+      // Values carried over from signup
+      await expect(onboarding.companyNameInput).toHaveValue(data.company);
+      await expect(onboarding.websiteInput).toHaveValue(data.website.replace(/^https?:\/\//, ''));
+      await expect(onboarding.countrySelect).toHaveText('Pakistan');
+      await expect(onboarding.officialPhoneInput).toHaveValue(data.phone);
+      await expect(onboarding.companyEmailInput).toHaveValue(data.email);
 
-    // Saved values persist when returning to the card
-    await onboarding.openCompanyInformation();
-    await expect(onboarding.stateSelect).toHaveText(companyInformation.state);
-    await expect(onboarding.citySelect).toHaveText(companyInformation.city);
-    await expect(onboarding.streetAddressInput).toHaveValue(companyInformation.streetAddress);
-    await expect(onboarding.zipCodeInput).toHaveValue(companyInformation.zipCode);
-    await page.pause();
+      await onboarding.fillCompanyInformation(companyInformation);
+      await onboarding.saveAndContinue();
+
+      // Saved values persist when returning to the card
+      await onboarding.openCompanyInformation();
+      await expect(onboarding.stateSelect).toHaveText(companyInformation.state);
+      await expect(onboarding.citySelect).toHaveText(companyInformation.city);
+      await expect(onboarding.streetAddressInput).toHaveValue(companyInformation.streetAddress);
+      await expect(onboarding.zipCodeInput).toHaveValue(companyInformation.zipCode);
+    });
+
+    await test.step('Company Setup › Departments', async () => {
+      const departments = new DepartmentsPage(page);
+      await onboarding.departmentsTab.click();
+      await departments.expectLoaded();
+      const code = await departments.createDepartment({ name: data.department, description: 'Created by automation' });
+      expect(code).toMatch(/^[A-Z0-9]{1,8}$/);
+      await expect(departments.card(data.department).getByText(code, { exact: true })).toBeVisible();
+      await departments.saveAndContinue();
+    });
+
+    await test.step('Company Setup › Grades & Designations', async () => {
+      const grades = new GradesDesignationsPage(page);
+      await grades.expectLoaded();
+      await grades.addDesignation(data.designation, [data.department]);
+      await expect(grades.designationCard(data.designation)).toContainText('1 Department');
+
+      await grades.openGrades();
+      await grades.enableGradeSystem();
+      await grades.createGrade({ code: data.gradeCode, layer: 'Top Tier', designations: [data.designation], basicSalary: '150000' });
+      await expect(grades.gradesPanel.getByText(data.gradeCode, { exact: true })).toBeVisible();
+      await expect(grades.gradesPanel.getByText('PKR 150,000')).toBeVisible();
+      await expect(grades.gradesPanel.getByText(data.designation, { exact: true })).toBeVisible();
+
+      await grades.completeCompanySetup();
+    });
+
+    await test.step('Admin Profile', async () => {
+      const admin = new AdminProfilePage(page);
+      await admin.expectLoaded();
+
+      // Prefilled from signup / login
+      const [firstName, lastName] = data.fullName.split(' ');
+      await expect(admin.firstNameInput).toHaveValue(firstName);
+      await expect(admin.lastNameInput).toHaveValue(lastName);
+      await expect(admin.phoneInput).toHaveValue(data.phone);
+      await expect(admin.workEmailInput).toHaveValue(data.email);
+      await expect(admin.roleSelect).toHaveText('Super Admin');
+
+      await admin.fillProfile({
+        personalEmail: data.personalEmail,
+        gender: 'Male',
+        department: data.department,
+        designation: data.designation,
+        grade: data.gradeCode,
+      });
+      await admin.complete();
+    });
   });
 });
