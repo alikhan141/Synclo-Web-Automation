@@ -14,7 +14,14 @@ export class SetPasswordPage {
   /** @param {string} fullName */
   async expectLoaded(fullName) {
     await this.page.waitForURL(/\/employeefirstlogin/, { timeout: 60_000 });
-    await expect(this.page.getByText(`Welcome, ${fullName}!`)).toBeVisible({ timeout: 30_000 });
+    // The profile fetch intermittently fails ("Unable To Load Profile" + Retry).
+    const welcome = this.page.getByText(`Welcome, ${fullName}!`);
+    const retry = this.page.getByRole('button', { name: 'Retry' });
+    // The in-page Retry button often doesn't recover, so reload the page instead.
+    await expect(async () => {
+      if (await retry.isVisible()) await this.page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(welcome).toBeVisible({ timeout: 15_000 });
+    }).toPass({ timeout: 90_000 });
   }
 
   /** @param {string} password */

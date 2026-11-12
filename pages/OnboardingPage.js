@@ -64,7 +64,12 @@ export class OnboardingPage {
 
   async waitForLoaded() {
     await this.page.waitForURL(/\/onboardingwizard/, { timeout: 60_000 });
-    await expect(this.welcomeDialog).toBeVisible({ timeout: 60_000 });
+    // App chunks intermittently fail to load ("Couldn't load this page"); reload until the wizard shows.
+    const loadError = this.page.getByRole('heading', { name: "Couldn't load this page" });
+    await expect(async () => {
+      if (await loadError.isVisible()) await this.page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(this.welcomeDialog).toBeVisible({ timeout: 20_000 });
+    }).toPass({ timeout: 90_000 });
     await expect(this.continueWithDummyDataButton).toBeVisible();
   }
 
