@@ -8,3 +8,6 @@ node_modules/
 /playwright/.auth/
 
 /.playwright-mcp/
+
+# Local credentials (see .env.example)
+.env

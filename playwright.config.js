@@ -1,5 +1,38 @@
 // @ts-check
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+// After-login credentials live in a local, gitignored .env (see .env.example).
+if (existsSync('.env')) process.loadEnvFile('.env');
+
+export const AUTH_FILE = 'playwright/.auth/qa.json';
+
+// Chromium settings shared by all projects.
+const browser = process.env.HEADLESS
+  ? { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
+  // Headed: size the page to the real maximized window. A fixed viewport is
+  // larger than the screen under Windows display scaling, which pushes the
+  // sticky "Save & Continue" bar below the visible window.
+  : {
+      ...devices['Desktop Chrome'],
+      viewport: null,
+      deviceScaleFactor: undefined,
+      launchOptions: {
+        slowMo: 150,
+        args: ['--disable-http2', '--disable-quic', '--start-maximized'],
+      },
+    };
+
+// After-login projects (devstaging company): QUIC must stay ON. With QUIC disabled,
+// full Chromium falls back to TCP and devstaging.synclo.com resets every TCP connection
+// (net::ERR_CONNECTION_RESET); it only loads over HTTP/3. Onboarding keeps --disable-quic.
+const appBrowser = {
+  ...browser,
+  launchOptions: {
+    slowMo: process.env.HEADLESS ? 0 : 150,
+    args: ['--disable-http2', ...(process.env.HEADLESS ? [] : ['--start-maximized'])],
+  },
+};
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -20,9 +53,9 @@ export default defineConfig({
     headless: !!process.env.HEADLESS,
     launchOptions: {
       slowMo: process.env.HEADLESS ? 0 : 150,
-      // synclo.com requests intermittently fail with net::ERR_HTTP2_PROTOCOL_ERROR
+      // synclo.com requests intermittently fail with net::ERR_HTTP2_PROTOCOL_ERROR / ERR_QUIC_PROTOCOL_ERROR
       // (signup API calls and app JS chunks), which stalls the flow. Force HTTP/1.1.
-      args: ['--disable-http2'],
+      args: ['--disable-http2', '--disable-quic'],
     },
     actionTimeout: 20_000,
     navigationTimeout: 60_000,
@@ -33,22 +66,30 @@ export default defineConfig({
 
   // Chromium only: running other browsers would create one extra company per browser per run.
   projects: [
+    // Onboarding: signs up a new company each run, no saved session.
     {
       name: 'chromium',
-      use: process.env.HEADLESS
-        ? { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
-        // Headed: size the page to the real maximized window. A fixed viewport is
-        // larger than the screen under Windows display scaling, which pushes the
-        // sticky "Save & Continue" bar below the visible window.
-        : {
-            ...devices['Desktop Chrome'],
-            viewport: null,
-            deviceScaleFactor: undefined,
-            launchOptions: {
-              slowMo: 150,
-              args: ['--disable-http2', '--start-maximized'],
-            },
-          },
+      testMatch: /companyOnboarding\.spec\.js/,
+      use: browser,
+    },
+    // After-login: log in once to the QA account and save the session.
+    {
+      name: 'setup',
+      testMatch: /\.setup\.js/,
+      timeout: 2 * 60_000,
+      use: appBrowser,
+    },
+    // After-login specs (one per feature area) start already logged in.
+    {
+      name: 'app',
+      testIgnore: /companyOnboarding\.spec\.js/,
+      dependencies: ['setup'],
+      timeout: 90_000,
+      use: {
+        ...appBrowser,
+        baseURL: process.env.SYNCLO_URL,
+        storageState: AUTH_FILE,
+      },
     },
   ],
 });

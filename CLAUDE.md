@@ -14,6 +14,15 @@
 - Keep each step minimal: fill what's required, add one item where needed, press Save & Continue. No extra add/edit/delete/validation scenarios unless asked.
 - To inspect an earlier step with MCP, reuse an existing test company and press Back from a later step instead of signing up a new company.
 
+## After-login tests
+- These run against an existing company account (the "devstaging" company on synclo.com), not a newly onboarded company.
+- One spec file per feature area in tests/ (e.g. tests/dashboard.spec.js), each with its own page object in pages/. The one-spec rule above applies to onboarding only.
+- Each spec holds a single test that opens the page once; group the checks with `test.step(...)` per section. Don't split a page into several separate tests.
+- Keep `--disable-quic` OFF for the after-login projects: devstaging.synclo.com resets every TCP connection from full Chromium (ERR_CONNECTION_RESET) and only loads over QUIC/HTTP3. Retry page navigations, since QUIC occasionally drops one (ERR_QUIC_PROTOCOL_ERROR).
+- Log in once in a setup step and save the session (in playwright/.auth/, which is gitignored), so every after-login test starts already logged in. Reuse pages/LoginPage.js.
+- Read the login credentials from environment variables. Never hardcode or commit them.
+- Don't click actions that change data (Check-Out, Raise Ticket, Change Cover, and so on) unless asked; assert what the page shows.
+
 ## Jira bug tickets
 - Site: astrikqa.atlassian.net, project KAN (Synclo Project Hub), issue type Bug.
 - Leave tickets unassigned. KAN auto-assigns new issues, so clear the assignee after creating the ticket.

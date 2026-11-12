@@ -14,10 +14,12 @@ export class LoginPage {
 
   /** @param {string} origin company URL, e.g. https://qacorp123.synclo.com */
   async goto(origin) {
-    await this.page.goto(`${origin}/login`, { waitUntil: 'domcontentloaded' });
-    // The app intermittently fails to load on first try; reload until the form shows.
+    // The app intermittently fails to load (network protocol errors or a blank page);
+    // navigate again until the form shows.
     await expect(async () => {
-      if (!(await this.usernameInput.isVisible())) await this.page.reload({ waitUntil: 'domcontentloaded' });
+      if (!(await this.usernameInput.isVisible())) {
+        await this.page.goto(`${origin}/login`, { waitUntil: 'domcontentloaded' });
+      }
       await expect(this.usernameInput).toBeVisible({ timeout: 20_000 });
     }).toPass({ timeout: 90_000 });
   }
