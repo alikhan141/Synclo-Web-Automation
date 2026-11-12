@@ -73,6 +73,25 @@ export class OnboardingPage {
     await expect(this.continueWithDummyDataButton).toBeVisible();
   }
 
+  /**
+   * Opens the wizard for an already-signed-in company; it resumes at the company's
+   * current step. Closes the welcome dialog if it shows.
+   * @param {string} origin
+   */
+  async openExisting(origin) {
+    await this.page.goto(`${origin}/onboardingwizard`, { waitUntil: 'domcontentloaded' });
+    const loadError = this.page.getByRole('heading', { name: "Couldn't load this page" });
+    const wizardHeading = this.page.getByRole('heading', { name: 'Company Onboarding', level: 1 });
+    await expect(async () => {
+      if (await loadError.isVisible()) await this.page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(wizardHeading).toBeVisible({ timeout: 20_000 });
+    }).toPass({ timeout: 90_000 });
+    if (await this.closeDialogButton.isVisible().catch(() => false)) {
+      await this.closeDialogButton.click();
+      await expect(this.welcomeDialog).toBeHidden();
+    }
+  }
+
   async closeWelcomeDialog() {
     await this.closeDialogButton.click();
     await expect(this.welcomeDialog).toBeHidden();

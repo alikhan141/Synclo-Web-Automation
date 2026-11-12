@@ -37,7 +37,56 @@ export class PayrollSetupPage {
     this.unassignedEmployeesDialog = page.getByRole('dialog', { name: 'Unassigned Employees' });
     this.reviewLaterButton = this.unassignedEmployeesDialog.getByRole('button', { name: "OK, I'll Review Later" });
 
+    // Salary Components: three sections of fixed cards, each with an Edit button that opens
+    // a dialog whose first switch is the component's status.
+    this.salaryComponentsPanel = page.getByRole('tabpanel', { name: 'Salary Components' });
+    this.attendanceBasedRulesTab = page.getByRole('tab', { name: 'Attendance Based Rules' });
+    this.componentDialog = page.getByRole('dialog');
+    this.componentStatusSwitch = this.componentDialog.getByRole('switch').first();
+    this.componentSaveButton = this.componentDialog.getByRole('button', { name: /^Save( Changes)?$/ });
+
     this.saveAndContinueButton = page.getByRole('button', { name: 'Save & Continue' });
+  }
+
+  /**
+   * A card inside a Salary Components section. Names repeat across sections (e.g. "Loan"),
+   * so the section heading is required.
+   * @param {'Earnings Components' | 'Deduction Components' | 'Employee Benefits'} section
+   * @param {string} name
+   */
+  componentCard(section, name) {
+    return this.salaryComponentsPanel
+      .locator('div.p-8')
+      .filter({ has: this.page.getByRole('heading', { name: section, exact: true, level: 3 }) })
+      .locator('div.rounded-xl.border-2')
+      .filter({ has: this.page.getByRole('heading', { name, exact: true, level: 4 }) });
+  }
+
+  /**
+   * Opens a card's Edit dialog, sets its status switch and saves.
+   * Returns the save response so callers can check what was sent.
+   * @param {'Earnings Components' | 'Deduction Components' | 'Employee Benefits'} section
+   * @param {string} name
+   * @param {boolean} active
+   */
+  async setComponentActive(section, name, active) {
+    await this.componentCard(section, name).getByRole('button').first().click();
+    await expect(this.componentDialog).toBeVisible();
+    if ((await this.componentStatusSwitch.getAttribute('aria-checked')) !== String(active)) {
+      await this.componentStatusSwitch.click();
+    }
+    await expect(this.componentStatusSwitch).toHaveAttribute('aria-checked', String(active));
+    const saved = this.page.waitForResponse((r) => r.request().method() === 'PUT' && /salarycomponent|servicebenefit/.test(r.url()));
+    await this.componentSaveButton.click();
+    const response = await saved;
+    await expect(this.componentDialog).toBeHidden();
+    return response;
+  }
+
+  /** Saves Salary Components and moves to Attendance Based Rules. */
+  async saveSalaryComponents() {
+    await this.saveAndContinueButton.click();
+    await expect(this.attendanceBasedRulesTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   }
 
   /**

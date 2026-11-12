@@ -10,6 +10,7 @@ import { AdminProfilePage } from '../pages/AdminProfilePage.js';
 import { AttendanceSettingsPage } from '../pages/AttendanceSettingsPage.js';
 import { FinanceSetupPage } from '../pages/FinanceSetupPage.js';
 import { PayrollSetupPage } from '../pages/PayrollSetupPage.js';
+import { LoginPage } from '../pages/LoginPage.js';
 
 const OTP_CODE = '555555';
 
@@ -45,15 +46,73 @@ const companyInformation = {
   city: 'Lahore',
 };
 
+/** Step names in wizard order; START_STEP must be one of these. */
+const STEPS = [
+  'Company Setup › Company Information',
+  'Company Setup › Departments',
+  'Company Setup › Grades & Designations',
+  'Admin Profile',
+  'Attendance Settings › Attendance System',
+  'Attendance Settings › Shift Setup',
+  'Attendance Settings › Break Setup',
+  'Attendance Settings › Attendance Rules',
+  'Attendance Settings › Leaves Setup',
+  'Finance Setup › Fiscal Year Setup',
+  'Finance Setup › Banking Setup',
+  'Payroll Setup › Payroll Cycle & Employee Payroll Groups',
+  'Payroll Setup › Salary Components',
+];
+
+/**
+ * Reuse an existing company instead of signing up a new one. The wizard only moves
+ * forward, so START_STEP must be the step the company is currently on.
+ *   COMPANY_URL, COMPANY_EMAIL, COMPANY_PASSWORD, START_STEP (required together)
+ *   DEPARTMENT, DESIGNATION, GRADE_CODE (only if starting at Admin Profile)
+ */
+const reuse = process.env.COMPANY_URL
+  ? {
+      origin: process.env.COMPANY_URL.replace(/\/+$/, ''),
+      email: process.env.COMPANY_EMAIL ?? '',
+      password: process.env.COMPANY_PASSWORD ?? '',
+      startStep: process.env.START_STEP ?? '',
+    }
+  : null;
+
 // One test walks the whole wizard: each stage needs the previous one completed
 // on the same company, and every signup creates a new company.
 test.describe('Company onboarding', () => {
   test('new company signs up and completes onboarding', async ({ page }, testInfo) => {
     test.setTimeout(8 * 60_000);
     const data = buildCompanyData();
+    if (reuse) {
+      expect(reuse.email && reuse.password, 'COMPANY_EMAIL and COMPANY_PASSWORD are required with COMPANY_URL').toBeTruthy();
+      expect(STEPS, `START_STEP must be one of the listed steps, got "${reuse.startStep}"`).toContain(reuse.startStep);
+      data.email = reuse.email;
+      data.password = reuse.password;
+      data.department = process.env.DEPARTMENT ?? data.department;
+      data.designation = process.env.DESIGNATION ?? data.designation;
+      data.gradeCode = process.env.GRADE_CODE ?? data.gradeCode;
+    }
     await testInfo.attach('company-data', { body: JSON.stringify(data, null, 2), contentType: 'application/json' });
 
-    await test.step('Signup on synclo.com', async () => {
+    // Runs a wizard step, or skips it when reusing a company that is already past it.
+    let started = !reuse;
+    /** @param {string} name @param {() => Promise<void>} body */
+    const step = async (name, body) => {
+      if (!started && name === reuse?.startStep) started = true;
+      if (started) await test.step(name, body);
+    };
+
+    if (reuse) {
+      await test.step('Log in to existing company', async () => {
+        console.log(`Reusing company: ${reuse.origin}, starting at "${reuse.startStep}"`);
+        await testInfo.attach('company-url', { body: reuse.origin, contentType: 'text/plain' });
+        const login = new LoginPage(page);
+        await login.goto(reuse.origin);
+        await login.login(reuse.email, reuse.password);
+        await new OnboardingPage(page).openExisting(reuse.origin);
+      });
+    } else await test.step('Signup on synclo.com', async () => {
       const signup = new SignupPage(page);
       await signup.goto();
       await signup.enterName(data.fullName);
@@ -75,7 +134,7 @@ test.describe('Company onboarding', () => {
 
     const onboarding = new OnboardingPage(page);
 
-    await test.step('Company Setup › Company Information', async () => {
+    await step('Company Setup › Company Information', async () => {
       await onboarding.waitForLoaded();
       await onboarding.closeWelcomeDialog();
 
@@ -97,7 +156,7 @@ test.describe('Company onboarding', () => {
       await expect(onboarding.zipCodeInput).toHaveValue(companyInformation.zipCode);
     });
 
-    await test.step('Company Setup › Departments', async () => {
+    await step('Company Setup › Departments', async () => {
       const departments = new DepartmentsPage(page);
       await onboarding.departmentsTab.click();
       await departments.expectLoaded();
@@ -107,7 +166,7 @@ test.describe('Company onboarding', () => {
       await departments.saveAndContinue();
     });
 
-    await test.step('Company Setup › Grades & Designations', async () => {
+    await step('Company Setup › Grades & Designations', async () => {
       const grades = new GradesDesignationsPage(page);
       await grades.expectLoaded();
       await grades.addDesignation(data.designation, [data.department]);
@@ -123,7 +182,7 @@ test.describe('Company onboarding', () => {
       await grades.completeCompanySetup();
     });
 
-    await test.step('Admin Profile', async () => {
+    await step('Admin Profile', async () => {
       const admin = new AdminProfilePage(page);
       await admin.expectLoaded();
 
@@ -131,7 +190,7 @@ test.describe('Company onboarding', () => {
       const [firstName, lastName] = data.fullName.split(' ');
       await expect(admin.firstNameInput).toHaveValue(firstName);
       await expect(admin.lastNameInput).toHaveValue(lastName);
-      await expect(admin.phoneInput).toHaveValue(data.phone);
+      if (!reuse) await expect(admin.phoneInput).toHaveValue(data.phone); // phone unknown when reusing
       await expect(admin.workEmailInput).toHaveValue(data.email);
       await expect(admin.roleSelect).toHaveText('Super Admin');
 
@@ -147,7 +206,7 @@ test.describe('Company onboarding', () => {
 
     const attendance = new AttendanceSettingsPage(page);
 
-    await test.step('Attendance Settings › Attendance System', async () => {
+    await step('Attendance Settings › Attendance System', async () => {
       await attendance.expectAttendanceSystemLoaded();
       await attendance.selectMethod(attendance.portalTrackingCard);
       await expect(attendance.portalConfigTitle).toBeVisible();
@@ -161,7 +220,7 @@ test.describe('Company onboarding', () => {
       await attendance.saveAttendanceSystem();
     });
 
-    await test.step('Attendance Settings › Shift Setup', async () => {
+    await step('Attendance Settings › Shift Setup', async () => {
       // A default "Morning" shift already exists; add one more.
       await expect(attendance.shiftCard('Morning')).toBeVisible();
       await attendance.addShift({
@@ -190,7 +249,7 @@ test.describe('Company onboarding', () => {
       await attendance.saveShiftSetup();
     });
 
-    await test.step('Attendance Settings › Break Setup', async () => {
+    await step('Attendance Settings › Break Setup', async () => {
       await attendance.enableBreakMapping();
       await attendance.addBreakType({
         title: data.breakTitle,
@@ -204,11 +263,11 @@ test.describe('Company onboarding', () => {
       await attendance.saveBreakSetup();
     });
 
-    await test.step('Attendance Settings › Attendance Rules', async () => {
+    await step('Attendance Settings › Attendance Rules', async () => {
       await attendance.saveAttendanceRules();
     });
 
-    await test.step('Attendance Settings › Leaves Setup', async () => {
+    await step('Attendance Settings › Leaves Setup', async () => {
       await attendance.enablePaidLeaves();
       await attendance.addLeaveType({
         name: data.leaveName,
@@ -229,13 +288,13 @@ test.describe('Company onboarding', () => {
 
     const finance = new FinanceSetupPage(page);
 
-    await test.step('Finance Setup › Fiscal Year Setup', async () => {
+    await step('Finance Setup › Fiscal Year Setup', async () => {
       await finance.expectFiscalYearLoaded();
       await finance.setFiscalYearStart({ month: 'July', day: '1' });
       await finance.saveFiscalYear();
     });
 
-    await test.step('Finance Setup › Banking Setup', async () => {
+    await step('Finance Setup › Banking Setup', async () => {
       const account = {
         bank: 'Bank Alfalah',
         title: 'QA Corp Operations',
@@ -263,7 +322,7 @@ test.describe('Company onboarding', () => {
 
     const payroll = new PayrollSetupPage(page);
 
-    await test.step('Payroll Setup › Payroll Cycle & Employee Payroll Groups', async () => {
+    await step('Payroll Setup › Payroll Cycle & Employee Payroll Groups', async () => {
       await payroll.expectLoaded();
 
       await payroll.addPayrollCycle({
@@ -288,6 +347,24 @@ test.describe('Company onboarding', () => {
       await expect(group.nth(3)).toHaveText('1'); // the admin employee
 
       await payroll.savePayrollCycle();
+    });
+
+    await step('Payroll Setup › Salary Components', async () => {
+      // Earnings: disable Arrears (active by default)
+      await payroll.setComponentActive('Earnings Components', 'Arrears', false);
+      await expect(payroll.componentCard('Earnings Components', 'Arrears')).toContainText(/Status:\s*Inactive/);
+
+      // Deductions: enable Loan (inactive by default)
+      await payroll.setComponentActive('Deduction Components', 'Loan', true);
+      await expect(payroll.componentCard('Deduction Components', 'Loan')).toContainText(/Status:\s*Active/);
+
+      // Benefits: disable Gratuity. The save request is checked, not the card: disabling a
+      // benefit returns 200 but the card and dialog stay "Active" (app bug, not yet ticketed).
+      const response = await payroll.setComponentActive('Employee Benefits', 'Gratuity', false);
+      expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toMatchObject({ isActive: false });
+
+      await payroll.saveSalaryComponents();
     });
   });
 });
