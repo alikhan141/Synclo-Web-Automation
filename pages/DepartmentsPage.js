@@ -1,11 +1,12 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /** Onboarding wizard step 2: Departments tab and its Create / Edit / Delete dialogs. */
-export class DepartmentsPage {
+export class DepartmentsPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
 
     this.tab = page.getByRole('tab', { name: 'Departments' });
     this.panel = page.getByRole('tabpanel', { name: 'Departments' });

@@ -1,14 +1,15 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /**
  * Onboarding wizard stage 4: Finance Setup. Sub-sections are buttons (not tabs):
  * Fiscal Year Setup -> Banking Setup (disabled until the fiscal year is saved).
  */
-export class FinanceSetupPage {
+export class FinanceSetupPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
 
     this.fiscalYearSetupButton = page.getByRole('button', { name: 'Fiscal Year Setup' });
     this.bankingSetupButton = page.getByRole('button', { name: 'Banking Setup' });
@@ -57,7 +58,7 @@ export class FinanceSetupPage {
   async addBankAccount(account) {
     await this.addBankAccountButton.click();
     await expect(this.bankDialog).toBeVisible();
-    await this.#choose(this.bankNameSelect, account.bank);
+    await this.choose(this.bankNameSelect, account.bank);
     await this.accountTitleInput.fill(account.title);
     await this.accountNumberInput.fill(account.number);
     await this.ibanInput.fill(account.iban);
@@ -86,15 +87,6 @@ export class FinanceSetupPage {
     return this.page.locator('div.space-y-2').filter({ has: this.page.getByText(label, { exact: false }) });
   }
 
-  /**
-   * @param {import('@playwright/test').Locator} trigger
-   * @param {string} option
-   */
-  async #choose(trigger, option) {
-    await trigger.click();
-    await this.page.getByRole('option', { name: option, exact: true }).click();
-    await expect(trigger).toHaveText(option);
-  }
 
   async expectFiscalYearLoaded() {
     await expect(this.fiscalYearTitle).toBeVisible({ timeout: 30_000 });
@@ -105,8 +97,8 @@ export class FinanceSetupPage {
    * @param {{ month: string, day: string }} start e.g. { month: 'July', day: '1' }
    */
   async setFiscalYearStart({ month, day }) {
-    await this.#choose(this.startMonthSelect, month);
-    await this.#choose(this.startDaySelect, day);
+    await this.choose(this.startMonthSelect, month);
+    await this.choose(this.startDaySelect, day);
   }
 
   /** Saves the fiscal year and moves to Banking Setup. */

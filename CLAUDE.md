@@ -12,15 +12,22 @@
 - All onboarding steps live in one test in tests/companyOnboarding.spec.js. Never create a separate spec file per step or card: each stage needs the previous one completed on the same company, and every signup creates a new company.
 - Add each new step as a `test.step(...)` after the previous step's Save & Continue, with its own page object in pages/.
 - Keep each step minimal: fill what's required, add one item where needed, press Save & Continue. No extra add/edit/delete/validation scenarios unless asked.
+- If a step fails, don't sign up a new company. Fix the cause and continue the same company from the failed step with reuse mode (COMPANY_URL, COMPANY_EMAIL, COMPANY_PASSWORD, START_STEP; values are in the run's company-url/company-data attachments).
 - To inspect an earlier step with MCP, reuse an existing test company and press Back from a later step instead of signing up a new company.
 
+## Code structure
+- Every page object extends pages/BasePage.js (`choose()` for dropdowns, `gotoWithRetry()`, `reloadUntilVisible()`). Don't copy these helpers into pages.
+- After-login page objects extend pages/AppPage.js, which adds the shared `header` and `sidebar` (pages/components/). Don't redefine header or sidebar locators in a page.
+- After-login specs import `{ test, expect }` from support/fixtures.js and receive page objects and `account` as fixtures. Add a fixture for each new page object.
+- The onboarding test saves the finished company to playwright/.auth/latest-company.json. After-login tests use it by default; `ACCOUNT=env` switches to the .env login.
+
 ## After-login tests
-- These run against an existing company account (the "devstaging" company on synclo.com), not a newly onboarded company.
+- These run against the latest company onboarded by automation (see Code structure); the "devstaging" company in .env is the fallback.
 - One spec file per feature area in tests/ (e.g. tests/dashboard.spec.js), each with its own page object in pages/. The one-spec rule above applies to onboarding only.
 - Each spec holds a single test that opens the page once; group the checks with `test.step(...)` per section. Don't split a page into several separate tests.
 - Keep `--disable-quic` OFF for the after-login projects: devstaging.synclo.com resets every TCP connection from full Chromium (ERR_CONNECTION_RESET) and only loads over QUIC/HTTP3. Retry page navigations, since QUIC occasionally drops one (ERR_QUIC_PROTOCOL_ERROR).
 - Log in once in a setup step and save the session (in playwright/.auth/, which is gitignored), so every after-login test starts already logged in. Reuse pages/LoginPage.js.
-- Read the login credentials from environment variables. Never hardcode or commit them.
+- Read login credentials from latest-company.json or environment variables (support/account.js). Never hardcode or commit them.
 - Don't click actions that change data (Check-Out, Raise Ticket, Change Cover, and so on) unless asked; assert what the page shows.
 
 ## Jira bug tickets

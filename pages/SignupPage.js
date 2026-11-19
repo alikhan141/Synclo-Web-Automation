@@ -1,15 +1,16 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /**
  * Public signup wizard at https://synclo.com/signup/
  * Steps (URL hash): #step-1 name -> #step-2 email/phone -> #step-3 company
  * -> #step-4 OTP -> #step-5 setup progress -> redirect to <company>.synclo.com
  */
-export class SignupPage {
+export class SignupPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
     this.fullName = page.locator('#signup-name');
     this.email = page.locator('#signup-email');
     this.phone = page.locator('#signup-phone');

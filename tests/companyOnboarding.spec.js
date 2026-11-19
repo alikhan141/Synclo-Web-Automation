@@ -11,31 +11,52 @@ import { AttendanceSettingsPage } from '../pages/AttendanceSettingsPage.js';
 import { FinanceSetupPage } from '../pages/FinanceSetupPage.js';
 import { PayrollSetupPage } from '../pages/PayrollSetupPage.js';
 import { LoginPage } from '../pages/LoginPage.js';
+import { saveLatestCompany } from '../support/account.js';
 
 const OTP_CODE = '555555';
 
-/** Unique data per run; email, phone and company must all be unused. */
+const pick = (/** @type {string[]} */ list) => list[Math.floor(Math.random() * list.length)];
+const FIRST_NAMES = ['Ahmed', 'Hamza', 'Bilal', 'Usman', 'Fahad', 'Ayesha', 'Sana', 'Hira', 'Zainab', 'Maryam'];
+const LAST_NAMES = ['Khan', 'Malik', 'Sheikh', 'Qureshi', 'Siddiqui', 'Butt', 'Chaudhry', 'Raza', 'Iqbal', 'Farooq'];
+const NAME_PARTS = ['Nova', 'Bright', 'Blue', 'Green', 'Silver', 'Crest', 'Prime', 'Summit', 'Vertex', 'Orbit', 'Zen', 'Peak'];
+const NAME_ROOTS = ['wave', 'ridge', 'stone', 'field', 'line', 'path', 'bridge', 'gate', 'leaf', 'spark', 'works', 'point'];
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+/**
+ * Unique, realistic data per run; email, phone and company must all be unused.
+ * Company name is one word (e.g. "Novaridge") with a short letter tag from the
+ * timestamp so it stays unique without digits; the subdomain is derived from it.
+ */
 function buildCompanyData() {
   const ts = Date.now().toString();
+  // 3-letter tag from the timestamp (changes every second, repeats after ~5 hours)
+  const n = Math.floor(Number(ts) / 1000);
+  const tag = LETTERS[n % 26] + LETTERS[Math.floor(n / 26) % 26] + LETTERS[Math.floor(n / 676) % 26];
+  const brand = pick(NAME_PARTS) + pick(NAME_ROOTS);
+  const company = `${brand}${tag[0].toUpperCase()}${tag.slice(1)}`; // e.g. NovaridgeKqd
+  const first = pick(FIRST_NAMES);
+  const last = pick(LAST_NAMES);
+  const handle = `${first}.${last}.${ts.slice(-5)}`.toLowerCase();
   return {
-    fullName: 'QA Tester',
-    email: `qa.${ts}@synclotest.com`,
-    personalEmail: `qa.personal.${ts}@synclotest.com`,
+    fullName: `${first} ${last}`,
+    // Disposable inbox: the signup sends a real OTP email (the code itself is fixed).
+    email: `${handle}@yopmail.com`,
+    personalEmail: `${handle}.personal@yopmail.com`,
     // Pakistani mobile format (default country +92): 3 followed by 9 digits.
     phone: `3${ts.slice(-9)}`,
-    company: `QACorp${ts}`,
-    website: `https://qacorp${ts}.com`,
-    password: `Qa@${ts.slice(-6)}x`,
-    department: `QA Dept ${ts.slice(-7)}`,
-    designation: `QA Lead ${ts.slice(-7)}`,
-    gradeCode: 'QAG1',
-    shiftName: `QA Shift ${ts.slice(-7)}`,
-    shiftCode: `QS${ts.slice(-6)}`, // max 8 characters
-    breakTitle: `QA Break ${ts.slice(-7)}`,
-    leaveName: `QA Leave ${ts.slice(-7)}`,
-    leaveCode: 'QAAL',
-    payrollCycleName: `QA Monthly Payroll ${ts.slice(-7)}`,
-    payrollGroupName: `QA Payroll Group ${ts.slice(-7)}`,
+    company,
+    website: `https://${company.toLowerCase()}.com`,
+    password: `${first}@${ts.slice(-6)}x`,
+    department: 'Business Development',
+    designation: 'Business Development Manager',
+    gradeCode: 'BDG1',
+    shiftName: 'General Shift',
+    shiftCode: 'GEN01', // max 8 characters
+    breakTitle: 'Prayer Break',
+    leaveName: 'Marriage Leave',
+    leaveCode: 'MRL',
+    payrollCycleName: 'Monthly Payroll',
+    payrollGroupName: 'Head Office Staff',
   };
 }
 
@@ -61,6 +82,9 @@ const STEPS = [
   'Finance Setup › Banking Setup',
   'Payroll Setup › Payroll Cycle & Employee Payroll Groups',
   'Payroll Setup › Salary Components',
+  'Payroll Setup › Attendance Based Rules',
+  'Payroll Setup › Tax Configuration',
+  'Payroll Setup › Preview Payslip',
 ];
 
 /**
@@ -68,6 +92,7 @@ const STEPS = [
  * forward, so START_STEP must be the step the company is currently on.
  *   COMPANY_URL, COMPANY_EMAIL, COMPANY_PASSWORD, START_STEP (required together)
  *   DEPARTMENT, DESIGNATION, GRADE_CODE (only if starting at Admin Profile)
+ *   COMPANY_FULL_NAME (admin's name; needed to save the company for after-login tests)
  */
 const reuse = process.env.COMPANY_URL
   ? {
@@ -84,11 +109,14 @@ test.describe('Company onboarding', () => {
   test('new company signs up and completes onboarding', async ({ page }, testInfo) => {
     test.setTimeout(8 * 60_000);
     const data = buildCompanyData();
+    // The company's own subdomain, known after signup (or given in reuse mode).
+    let companyOrigin = reuse?.origin ?? '';
     if (reuse) {
       expect(reuse.email && reuse.password, 'COMPANY_EMAIL and COMPANY_PASSWORD are required with COMPANY_URL').toBeTruthy();
       expect(STEPS, `START_STEP must be one of the listed steps, got "${reuse.startStep}"`).toContain(reuse.startStep);
       data.email = reuse.email;
       data.password = reuse.password;
+      data.fullName = process.env.COMPANY_FULL_NAME ?? '';
       data.department = process.env.DEPARTMENT ?? data.department;
       data.designation = process.env.DESIGNATION ?? data.designation;
       data.gradeCode = process.env.GRADE_CODE ?? data.gradeCode;
@@ -122,6 +150,7 @@ test.describe('Company onboarding', () => {
 
       // Redirect to the company's own subdomain, captured at runtime
       const { subdomain, origin } = await signup.waitForCompanySubdomain();
+      companyOrigin = origin;
       console.log(`Company URL: ${origin}`);
       await testInfo.attach('company-url', { body: origin, contentType: 'text/plain' });
       expect(subdomain).not.toBe('');
@@ -281,7 +310,8 @@ test.describe('Company onboarding', () => {
 
       const row = attendance.leaveRow(data.leaveName);
       await expect(row.getByRole('cell')).toHaveText([data.leaveName, data.leaveCode, '15', '-', 'Active', '']);
-      await expect(attendance.leavesSetupPanel).toContainText(/Total Allocated:\s*15 days/);
+      // Soft: since 20 Nov the backend leaves totalLeavesAnnually at 0 after adding a leave type.
+      await expect.soft(attendance.leavesSetupPanel, 'Total Allocated includes the new leave type').toContainText(/Total Allocated:\s*15 days/);
 
       await attendance.completeAttendanceSettings();
     });
@@ -297,7 +327,7 @@ test.describe('Company onboarding', () => {
     await step('Finance Setup › Banking Setup', async () => {
       const account = {
         bank: 'Bank Alfalah',
-        title: 'QA Corp Operations',
+        title: `${data.company} Operations`,
         number: '0123456789012',
         iban: 'PK36ALFH0001001234567890',
         swift: 'ALFHPKKA',
@@ -365,6 +395,45 @@ test.describe('Company onboarding', () => {
       expect(response.request().postDataJSON()).toMatchObject({ isActive: false });
 
       await payroll.saveSalaryComponents();
+    });
+
+    await step('Payroll Setup › Attendance Based Rules', async () => {
+      await payroll.fillAttendanceBasedRules({
+        unpaidLeave: 'Basic Salary / 30 days',
+        absence: 'Double Deduction (2x daily rate)',
+        fullDay: 'Gross Salary / 30 days',
+        halfDay: '50% of Daily Rate',
+        encashment: 'Basic Salary / 30 days',
+      });
+    });
+
+    await step('Payroll Setup › Tax Configuration', async () => {
+      await payroll.setFlatRateTax({ frequency: 'Monthly', ratePercent: '10' });
+    });
+
+    await step('Payroll Setup › Preview Payslip', async () => {
+      await expect(payroll.payslipPanel).toContainText('Pay Statement');
+      // Tax (enabled above) and Loan (enabled in Salary Components) show as deductions.
+      await expect(payroll.payslipRow('Tax')).toBeVisible();
+      await expect(payroll.payslipRow('Loan')).toBeVisible();
+      if (!reuse) await expect(payroll.payslipPanel).toContainText(data.company);
+
+      await payroll.completePayrollSetup();
+      console.log(`Onboarding complete: ${page.url()}`);
+
+      // After-login specs log in to the newest onboarded company by default.
+      if (data.fullName) {
+        saveLatestCompany({
+          url: companyOrigin,
+          username: data.email,
+          password: data.password,
+          fullName: data.fullName,
+          company: new URL(companyOrigin).hostname.split('.')[0],
+        });
+        console.log('Saved as the account for after-login tests (playwright/.auth/latest-company.json)');
+      } else {
+        console.log('COMPANY_FULL_NAME not set: company not saved for after-login tests');
+      }
     });
   });
 });

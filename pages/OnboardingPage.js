@@ -1,11 +1,14 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /** In-app company onboarding wizard: <company>.synclo.com/onboardingwizard */
-export class OnboardingPage {
+export class OnboardingPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
+    // App chunks intermittently fail to load; the page then shows this heading.
+    this.loadError = page.getByRole('heading', { name: "Couldn't load this page" });
 
     // Welcome dialog shown on first visit
     this.welcomeDialog = page.getByRole('dialog');
@@ -45,31 +48,11 @@ export class OnboardingPage {
       .filter({ has: this.page.locator('label', { hasText: new RegExp(`^${label}`) }) });
   }
 
-  /**
-   * Opens a Radix select and picks an option. Re-clicks the trigger if the
-   * first click is swallowed (the app requests notification permission on the
-   * first user click).
-   * @param {import('@playwright/test').Locator} trigger
-   * @param {string} option
-   */
-  async #choose(trigger, option) {
-    const optionLocator = this.page.getByRole('option', { name: option, exact: true });
-    await expect(async () => {
-      if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-      await expect(optionLocator).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
-    await optionLocator.click();
-    await expect(trigger).toHaveText(option);
-  }
 
   async waitForLoaded() {
     await this.page.waitForURL(/\/onboardingwizard/, { timeout: 60_000 });
     // App chunks intermittently fail to load ("Couldn't load this page"); reload until the wizard shows.
-    const loadError = this.page.getByRole('heading', { name: "Couldn't load this page" });
-    await expect(async () => {
-      if (await loadError.isVisible()) await this.page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(this.welcomeDialog).toBeVisible({ timeout: 20_000 });
-    }).toPass({ timeout: 90_000 });
+    await this.reloadUntilVisible(this.welcomeDialog, this.loadError);
     await expect(this.continueWithDummyDataButton).toBeVisible();
   }
 
@@ -80,12 +63,8 @@ export class OnboardingPage {
    */
   async openExisting(origin) {
     await this.page.goto(`${origin}/onboardingwizard`, { waitUntil: 'domcontentloaded' });
-    const loadError = this.page.getByRole('heading', { name: "Couldn't load this page" });
     const wizardHeading = this.page.getByRole('heading', { name: 'Company Onboarding', level: 1 });
-    await expect(async () => {
-      if (await loadError.isVisible()) await this.page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(wizardHeading).toBeVisible({ timeout: 20_000 });
-    }).toPass({ timeout: 90_000 });
+    await this.reloadUntilVisible(wizardHeading, this.loadError);
     if (await this.closeDialogButton.isVisible().catch(() => false)) {
       await this.closeDialogButton.click();
       await expect(this.welcomeDialog).toBeHidden();
@@ -107,9 +86,9 @@ export class OnboardingPage {
   async fillCompanyInformation(info) {
     await this.streetAddressInput.fill(info.streetAddress);
     await this.zipCodeInput.fill(info.zipCode);
-    await this.#choose(this.stateSelect, info.state);
+    await this.choose(this.stateSelect, info.state);
     await expect(this.citySelect).toBeEnabled();
-    await this.#choose(this.citySelect, info.city);
+    await this.choose(this.citySelect, info.city);
   }
 
   async saveAndContinue() {

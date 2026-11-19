@@ -1,11 +1,12 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /** First login on the company subdomain: /employeefirstlogin?token=... */
-export class SetPasswordPage {
+export class SetPasswordPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
     this.newPassword = page.getByPlaceholder('Enter your password');
     this.confirmPassword = page.getByPlaceholder('Confirm your password');
     this.submitButton = page.getByRole('button', { name: 'Set Password & Continue' });
@@ -18,10 +19,7 @@ export class SetPasswordPage {
     const welcome = this.page.getByText(`Welcome, ${fullName}!`);
     const retry = this.page.getByRole('button', { name: 'Retry' });
     // The in-page Retry button often doesn't recover, so reload the page instead.
-    await expect(async () => {
-      if (await retry.isVisible()) await this.page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(welcome).toBeVisible({ timeout: 15_000 });
-    }).toPass({ timeout: 90_000 });
+    await this.reloadUntilVisible(welcome, retry);
   }
 
   /** @param {string} password */

@@ -1,50 +1,54 @@
 // @ts-check
-import { test, expect } from '@playwright/test';
-import { DashboardPage } from '../pages/DashboardPage.js';
+import { test, expect } from '../support/fixtures.js';
 
 // Read-only checks: never click Check-Out, Raise Ticket or Change Cover here.
 
-const MY_WORK = ['Payroll Management', 'HireHub', 'Resolve', 'ProjectHub', 'Finance Management', 'Approvals'];
+// Items every company shows (Approvals only appears on some accounts).
+const MY_WORK = ['Payroll Management', 'HireHub', 'Resolve', 'ProjectHub', 'Finance Management'];
 const MY_EMPLOYMENT = ['My Attendance', 'Performance & Conduct', 'Forms & Documents'];
-const USER_NAME = 'QA Team';
 
-test('dashboard shows header, sidebar, profile and widgets', async ({ page }) => {
-  const dashboard = new DashboardPage(page);
+test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard, account }) => {
   await dashboard.goto();
 
   await test.step('Header', async () => {
-    await expect(dashboard.searchEmployee).toBeVisible();
-    await expect(dashboard.searchEmployee).toBeEditable();
-    await expect(dashboard.checkOutButton).toBeVisible();
-    await expect(dashboard.checkOutButton).toBeEnabled();
-    await expect(dashboard.headerDate).toBeVisible();
-    await expect(dashboard.headerTime).toBeVisible();
-    await expect(dashboard.notificationsBell).toBeVisible();
-    await expect(dashboard.userMenu).toBeVisible();
-    await expect(dashboard.userMenu).toContainText(USER_NAME);
+    await expect(dashboard.header.searchEmployee).toBeVisible();
+    await expect(dashboard.header.searchEmployee).toBeEditable();
+    await expect(dashboard.header.attendanceButton).toBeVisible();
+    // Date and time are shown next to Check-Out only while checked in.
+    if (await dashboard.header.checkOutButton.isVisible()) {
+      await expect(dashboard.header.checkOutButton).toBeEnabled();
+      await expect(dashboard.header.date).toBeVisible();
+      await expect(dashboard.header.time).toBeVisible();
+    }
+    await expect(dashboard.header.notificationsBell).toBeVisible();
+    await expect(dashboard.header.userMenu).toBeVisible();
+    await expect(dashboard.header.userMenu).toContainText(account.fullName);
   });
 
   await test.step('Sidebar', async () => {
-    await expect(dashboard.goToDashboardButton).toBeVisible();
+    await expect(dashboard.sidebar.goToDashboardButton).toBeVisible();
     for (const item of MY_WORK) {
-      await expect(dashboard.sidebarItem('My Work', item), item).toBeVisible();
+      await expect(dashboard.sidebar.item('My Work', item), item).toBeVisible();
     }
     for (const item of MY_EMPLOYMENT) {
-      await expect(dashboard.sidebarItem('My Employment', item), item).toBeVisible();
+      await expect(dashboard.sidebar.item('My Employment', item), item).toBeVisible();
     }
   });
 
   await test.step('Profile card', async () => {
-    await expect(dashboard.profileName).toHaveText(USER_NAME);
-    await expect(dashboard.onlineStatus).toBeVisible();
+    await expect(dashboard.profileName).toHaveText(account.fullName);
+    await expect(dashboard.presenceStatus).toBeVisible();
     await expect(dashboard.myProfileLink).toHaveAttribute('href', '/myprofile');
     await expect(dashboard.manageCompanyButton).toBeEnabled();
-    await expect(dashboard.peopleManagerButton).toBeEnabled();
+    // People Manager only shows on some accounts.
+    if (await dashboard.peopleManagerButton.isVisible()) await expect(dashboard.peopleManagerButton).toBeEnabled();
   });
 
   await test.step('Details', async () => {
     await expect(dashboard.detailValue('Office Location')).toHaveText(/\S/);
-    await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/);
+    // Soft: on a newly onboarded company this shows "N/A" while the My Shift card shows the timing.
+    await expect.soft(dashboard.detailValue('Shift Timing'), 'Shift Timing on the profile card')
+      .toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/);
     await expect(dashboard.detailValue('Reporting Authority')).toHaveText(/\S/);
   });
 

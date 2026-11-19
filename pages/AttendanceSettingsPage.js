@@ -1,14 +1,15 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /**
  * Onboarding wizard stage 3: Attendance Settings. Sub-tabs unlock in order:
  * Attendance System -> Shift Setup -> Break Setup -> Attendance Rules -> Leaves Setup.
  */
-export class AttendanceSettingsPage {
+export class AttendanceSettingsPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
 
     this.attendanceSystemTab = page.getByRole('tab', { name: 'Attendance System' });
     this.shiftSetupTab = page.getByRole('tab', { name: 'Shift Setup' });
@@ -100,7 +101,7 @@ export class AttendanceSettingsPage {
     await expect(this.discrepancyAuthoritySelect).toBeVisible();
     // Required field; pick one if it loaded empty, otherwise Save & Continue does nothing.
     if (!(await this.discrepancyAuthoritySelect.innerText()).trim()) {
-      await this.#choose(this.discrepancyAuthoritySelect, 'HR Only');
+      await this.choose(this.discrepancyAuthoritySelect, 'HR Only');
     }
     await this.saveAndContinueButton.click();
     await expect(this.leavesSetupTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
@@ -137,7 +138,7 @@ export class AttendanceSettingsPage {
     await this.leavesPerInstanceInput.fill(leave.perInstance);
     await this.leavesPerMonthInput.fill(leave.perMonth);
     await this.allEmployeesCheckbox.check();
-    await this.#choose(this.approvalLevelSelect, leave.approval);
+    await this.choose(this.approvalLevelSelect, leave.approval);
     await this.submitLeaveTypeButton.click();
     await expect(this.leaveDialog).toBeHidden({ timeout: 30_000 });
   }
@@ -187,16 +188,6 @@ export class AttendanceSettingsPage {
       .last();
   }
 
-  /**
-   * Picks an option in a Radix select (options render outside the dialog).
-   * @param {import('@playwright/test').Locator} trigger
-   * @param {string} option
-   */
-  async #choose(trigger, option) {
-    await trigger.click();
-    await this.page.getByRole('option', { name: option, exact: true }).click();
-    await expect(trigger).toHaveText(option);
-  }
 
   /**
    * Fills and submits the Add New Shift dialog.
@@ -212,7 +203,7 @@ export class AttendanceSettingsPage {
 
     await this.shiftNameInput.fill(shift.name);
     await this.shiftCodeInput.fill(shift.code);
-    await this.#choose(this.shiftTypeSelect, shift.type);
+    await this.choose(this.shiftTypeSelect, shift.type);
     await this.timeInputs.nth(0).fill(shift.start);
     await this.timeInputs.nth(1).fill(shift.end);
 
@@ -222,17 +213,17 @@ export class AttendanceSettingsPage {
       await expect(this.shiftDialog.getByText(`Off every week on ${day}.`)).toBeVisible();
     }
 
-    await this.#choose(this.breakTypeSelect, shift.breakType);
+    await this.choose(this.breakTypeSelect, shift.breakType);
     await this.breakDurationInput.fill(shift.breakMinutes);
     await this.timeInputs.nth(2).fill(shift.breakStart);
     await expect(this.breakEndInput).toHaveValue(shift.breakEnd);
 
     if (shift.rule) {
       await this.addRulesButton.click();
-      await this.#choose(this.shiftCombos.nth(2), shift.rule.category);
+      await this.choose(this.shiftCombos.nth(2), shift.rule.category);
       await this.ruleIntervalInput.fill(shift.rule.intervalMinutes);
-      await this.#choose(this.shiftCombos.nth(3), shift.rule.working);
-      await this.#choose(this.shiftCombos.nth(4), shift.rule.markAs);
+      await this.choose(this.shiftCombos.nth(3), shift.rule.working);
+      await this.choose(this.shiftCombos.nth(4), shift.rule.markAs);
     }
 
     await this.createShiftButton.click();

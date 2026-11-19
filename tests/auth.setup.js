@@ -1,17 +1,11 @@
 // @ts-check
-import { test as setup } from '@playwright/test';
-import { LoginPage } from '../pages/LoginPage.js';
+import { test as setup } from '../support/fixtures.js';
 import { AUTH_FILE } from '../playwright.config.js';
 
-/** Logs in once to the QA account and saves the session for the 'app' project. */
-setup('log in to QA account', async ({ page }) => {
-  const { SYNCLO_URL, SYNCLO_USERNAME, SYNCLO_PASSWORD } = process.env;
-  if (!SYNCLO_URL || !SYNCLO_USERNAME || !SYNCLO_PASSWORD) {
-    throw new Error('Set SYNCLO_URL, SYNCLO_USERNAME and SYNCLO_PASSWORD in .env (copy .env.example).');
-  }
-
-  const login = new LoginPage(page);
-  await login.goto(SYNCLO_URL);
-  await login.login(SYNCLO_USERNAME, SYNCLO_PASSWORD);
+/** Logs in once and saves the session for the 'app' project. */
+setup('log in to the test company', async ({ page, account, loginPage }) => {
+  console.log(`Logging in to ${account.url} as ${account.fullName} (from ${account.source === 'latest' ? 'latest onboarded company' : '.env'})`);
+  await loginPage.goto(account.url);
+  await loginPage.login(account.username, account.password);
   await page.context().storageState({ path: AUTH_FILE });
 });

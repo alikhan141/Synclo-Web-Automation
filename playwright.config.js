@@ -1,11 +1,21 @@
 // @ts-check
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { resolveAccount } from './support/account.js';
 
 // After-login credentials live in a local, gitignored .env (see .env.example).
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 export const AUTH_FILE = 'playwright/.auth/qa.json';
+
+/** Company the after-login projects use: latest onboarded, else .env (ACCOUNT=latest|env). */
+function afterLoginBaseURL() {
+  try {
+    return resolveAccount().url;
+  } catch {
+    return undefined; // setup reports the missing account with a clear message
+  }
+}
 
 // Chromium settings shared by all projects.
 const browser = process.env.HEADLESS
@@ -87,7 +97,7 @@ export default defineConfig({
       timeout: 90_000,
       use: {
         ...appBrowser,
-        baseURL: process.env.SYNCLO_URL,
+        baseURL: afterLoginBaseURL(),
         storageState: AUTH_FILE,
       },
     },

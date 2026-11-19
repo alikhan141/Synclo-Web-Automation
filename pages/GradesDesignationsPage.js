@@ -1,15 +1,16 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /**
  * Onboarding wizard step 3: Grades & Designations tab, with sub-tabs
  * Designations, Grades and Job Roles. Its footer button "Complete Company Setup"
  * finishes the Company Setup stage and moves on to Admin Profile.
  */
-export class GradesDesignationsPage {
+export class GradesDesignationsPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
 
     this.tab = page.getByRole('tab', { name: 'Grades & Designations' });
     this.panel = page.getByRole('tabpanel', { name: 'Grades & Designations' });

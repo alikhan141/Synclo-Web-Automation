@@ -1,11 +1,12 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /** Onboarding wizard stage 2: "Complete Your Admin Profile" (the signed-up user as an employee). */
-export class AdminProfilePage {
+export class AdminProfilePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
 
     this.heading = page.getByRole('heading', { name: 'Complete Your Admin Profile' });
 
@@ -46,28 +47,6 @@ export class AdminProfilePage {
       .filter({ has: this.page.locator('label', { hasText: new RegExp(`^${label}`) }) });
   }
 
-  /**
-   * Opens a Radix select and picks an option. Dependent lists (Designation,
-   * Grade) load after the parent is chosen, so if the option isn't there yet
-   * the list is closed and reopened.
-   * @param {import('@playwright/test').Locator} trigger
-   * @param {string} option
-   */
-  async #choose(trigger, option) {
-    const optionLocator = this.page.getByRole('option', { name: option, exact: true });
-    await expect(trigger).toBeEnabled();
-    await expect(async () => {
-      if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-      try {
-        await expect(optionLocator).toBeVisible({ timeout: 2_000 });
-      } catch (error) {
-        await this.page.keyboard.press('Escape');
-        throw error;
-      }
-    }).toPass({ timeout: 20_000 });
-    await optionLocator.click();
-    await expect(trigger).toHaveText(option);
-  }
 
   async expectLoaded() {
     await expect(this.heading).toBeVisible({ timeout: 30_000 });
@@ -78,10 +57,10 @@ export class AdminProfilePage {
    */
   async fillProfile({ personalEmail, gender, department, designation, grade }) {
     await this.personalEmailInput.fill(personalEmail);
-    await this.#choose(this.genderSelect, gender);
-    await this.#choose(this.departmentSelect, department);
-    await this.#choose(this.designationSelect, designation);
-    if (grade) await this.#choose(this.gradeSelect, grade);
+    await this.choose(this.genderSelect, gender);
+    await this.choose(this.departmentSelect, department);
+    await this.choose(this.designationSelect, designation);
+    if (grade) await this.choose(this.gradeSelect, grade);
   }
 
   async complete() {

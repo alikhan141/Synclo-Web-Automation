@@ -1,14 +1,15 @@
 // @ts-check
 import { expect } from '@playwright/test';
+import { BasePage } from './BasePage.js';
 
 /**
  * Onboarding wizard stage 5: Payroll Setup. Tabs: Payroll Cycle, Payroll Accounts,
  * Salary Components, Attendance Based Rules, Tax Configuration, Preview Payslip.
  */
-export class PayrollSetupPage {
+export class PayrollSetupPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    this.page = page;
+    super(page);
 
     this.payrollCycleTab = page.getByRole('tab', { name: 'Payroll Cycle' });
     this.payrollAccountsTab = page.getByRole('tab', { name: 'Payroll Accounts' });
@@ -45,7 +46,65 @@ export class PayrollSetupPage {
     this.componentStatusSwitch = this.componentDialog.getByRole('switch').first();
     this.componentSaveButton = this.componentDialog.getByRole('button', { name: /^Save( Changes)?$/ });
 
+    // Attendance Based Rules: five selects in order, plus an overtime switch.
+    this.attendanceRulesPanel = page.getByRole('tabpanel', { name: 'Attendance Based Rules' });
+    this.attendanceRuleCombos = this.attendanceRulesPanel.getByRole('combobox');
+    this.overtimeSwitch = this.attendanceRulesPanel.getByRole('switch');
+    this.taxConfigurationTab = page.getByRole('tab', { name: 'Tax Configuration' });
+
+    // Tax Configuration: the first switch enables tax deduction and reveals the rest.
+    this.taxPanel = page.getByRole('tabpanel', { name: 'Tax Configuration' });
+    this.enableTaxSwitch = this.taxPanel.getByRole('switch').first();
+    this.flatRateRadio = this.taxPanel.getByRole('radio', { name: /Flat Rate/ });
+    this.deductionFrequencySelect = this.taxPanel.getByRole('combobox').first();
+    this.fixedTaxRateInput = this.taxPanel.getByPlaceholder('e.g., 15');
+    this.previewPayslipTab = page.getByRole('tab', { name: 'Preview Payslip' });
+
+    // Preview Payslip: read-only template, then the wizard's final button.
+    this.payslipPanel = page.getByRole('tabpanel', { name: 'Preview Payslip' });
+    this.completePayrollSetupButton = page.getByRole('button', { name: 'Complete Payroll Setup' });
+
     this.saveAndContinueButton = page.getByRole('button', { name: 'Save & Continue' });
+  }
+
+  /**
+   * Fills Attendance Based Rules, saves, and waits for Tax Configuration.
+   * @param {{ unpaidLeave: string, absence: string, fullDay: string, halfDay: string, encashment: string }} rules
+   */
+  async fillAttendanceBasedRules(rules) {
+    await expect(this.attendanceBasedRulesTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+    const values = [rules.unpaidLeave, rules.absence, rules.fullDay, rules.halfDay, rules.encashment];
+    for (const [i, value] of values.entries()) {
+      await this.choose(this.attendanceRuleCombos.nth(i), value);
+    }
+    await this.saveAndContinueButton.click();
+    await expect(this.taxConfigurationTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+  }
+
+  /**
+   * Enables a flat-rate tax, saves, and waits for Preview Payslip.
+   * @param {{ frequency: 'Monthly' | 'Annually', ratePercent: string }} tax
+   */
+  async setFlatRateTax(tax) {
+    await expect(this.taxConfigurationTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+    if ((await this.enableTaxSwitch.getAttribute('aria-checked')) !== 'true') await this.enableTaxSwitch.click();
+    await this.flatRateRadio.click();
+    await expect(this.flatRateRadio).toBeChecked();
+    await this.choose(this.deductionFrequencySelect, tax.frequency);
+    await this.fixedTaxRateInput.fill(tax.ratePercent);
+    await this.saveAndContinueButton.click();
+    await expect(this.previewPayslipTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+  }
+
+  /** @param {string} name a row's first cell in the payslip preview, e.g. 'Tax' */
+  payslipRow(name) {
+    return this.payslipPanel.getByRole('row').filter({ has: this.page.getByRole('cell', { name, exact: true }) });
+  }
+
+  /** Finishes onboarding; the app leaves the wizard. */
+  async completePayrollSetup() {
+    await this.completePayrollSetupButton.click();
+    await expect(this.page).not.toHaveURL(/\/onboardingwizard/, { timeout: 60_000 });
   }
 
   /**
@@ -89,15 +148,6 @@ export class PayrollSetupPage {
     await expect(this.attendanceBasedRulesTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   }
 
-  /**
-   * @param {import('@playwright/test').Locator} trigger
-   * @param {string} option
-   */
-  async #choose(trigger, option) {
-    await trigger.click();
-    await this.page.getByRole('option', { name: option, exact: true }).click();
-    await expect(trigger).toHaveText(option);
-  }
 
   /** @param {string} firstCell */
   row(firstCell) {
@@ -118,12 +168,12 @@ export class PayrollSetupPage {
     await this.newCycleButton.click();
     await expect(this.cycleDialog).toBeVisible();
     await this.cycleNameInput.fill(cycle.name);
-    await this.#choose(this.cycleCombos.nth(0), cycle.frequency);
-    await this.#choose(this.cycleCombos.nth(1), cycle.periodType);
-    await this.#choose(this.cycleCombos.nth(2), cycle.cutOff.day);
-    await this.#choose(this.cycleCombos.nth(3), cycle.cutOff.month);
-    await this.#choose(this.cycleCombos.nth(4), cycle.disbursement.day);
-    await this.#choose(this.cycleCombos.nth(5), cycle.disbursement.month);
+    await this.choose(this.cycleCombos.nth(0), cycle.frequency);
+    await this.choose(this.cycleCombos.nth(1), cycle.periodType);
+    await this.choose(this.cycleCombos.nth(2), cycle.cutOff.day);
+    await this.choose(this.cycleCombos.nth(3), cycle.cutOff.month);
+    await this.choose(this.cycleCombos.nth(4), cycle.disbursement.day);
+    await this.choose(this.cycleCombos.nth(5), cycle.disbursement.month);
     await this.addCycleButton.click();
     await expect(this.cycleDialog).toBeHidden({ timeout: 30_000 });
   }
@@ -136,9 +186,9 @@ export class PayrollSetupPage {
     await this.newGroupButton.click();
     await expect(this.groupDialog).toBeVisible();
     await this.groupNameInput.fill(group.name);
-    await this.#choose(this.payCycleSelect, group.payCycle);
+    await this.choose(this.payCycleSelect, group.payCycle);
     await this.groupDescriptionInput.fill(group.description);
-    await this.#choose(this.audienceSelect, group.audience);
+    await this.choose(this.audienceSelect, group.audience);
     await this.createGroupButton.click();
     await expect(this.groupDialog).toBeHidden({ timeout: 30_000 });
     // An "Unassigned Employees" notice may follow; dismiss it if it shows.
