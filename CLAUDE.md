@@ -19,6 +19,8 @@
 - Every page object extends pages/BasePage.js (`choose()` for dropdowns, `gotoWithRetry()`, `reloadUntilVisible()`). Don't copy these helpers into pages.
 - After-login page objects extend pages/AppPage.js, which adds the shared `header` and `sidebar` (pages/components/). Don't redefine header or sidebar locators in a page.
 - After-login specs import `{ test, expect }` from support/fixtures.js and receive page objects and `account` as fixtures. Add a fixture for each new page object.
+- A check that fails because of a known app bug goes through `checkKnownBug()` (support/knownBugs.js) with its KAN ticket, not `expect.soft`, so runs stay green and the report lists the bug.
+- Expected sidebar items and optional buttons per account type live in support/profiles.js (`profile` fixture). Assert from the profile; don't skip checks with `if (isVisible())`.
 - The onboarding test saves the finished company to playwright/.auth/latest-company.json. After-login tests use it by default; `ACCOUNT=env` switches to the .env login.
 
 ## After-login tests
