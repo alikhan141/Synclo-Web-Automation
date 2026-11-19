@@ -1,20 +1,20 @@
 // @ts-check
 import { test, expect } from '../support/fixtures.js';
+import { checkKnownBug } from '../support/knownBugs.js';
 
 // Read-only checks: never click Check-Out, Raise Ticket or Change Cover here.
+// What the account should show (sidebar items, optional buttons) comes from support/profiles.js.
 
-// Items every company shows (Approvals only appears on some accounts).
-const MY_WORK = ['Payroll Management', 'HireHub', 'Resolve', 'ProjectHub', 'Finance Management'];
-const MY_EMPLOYMENT = ['My Attendance', 'Performance & Conduct', 'Forms & Documents'];
-
-test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard, account }) => {
+test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard, account, profile }) => {
+  console.log(`Checking dashboard as: ${profile.name}`);
   await dashboard.goto();
 
   await test.step('Header', async () => {
     await expect(dashboard.header.searchEmployee).toBeVisible();
     await expect(dashboard.header.searchEmployee).toBeEditable();
     await expect(dashboard.header.attendanceButton).toBeVisible();
-    // Date and time are shown next to Check-Out only while checked in.
+    // Date and time are shown next to Check-Out only while checked in. This depends on the
+    // user's attendance state at run time, not on the account, so it stays conditional.
     if (await dashboard.header.checkOutButton.isVisible()) {
       await expect(dashboard.header.checkOutButton).toBeEnabled();
       await expect(dashboard.header.date).toBeVisible();
@@ -27,11 +27,17 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
 
   await test.step('Sidebar', async () => {
     await expect(dashboard.sidebar.goToDashboardButton).toBeVisible();
-    for (const item of MY_WORK) {
+    for (const item of profile.myWork) {
       await expect(dashboard.sidebar.item('My Work', item), item).toBeVisible();
     }
-    for (const item of MY_EMPLOYMENT) {
+    if (!profile.hasApprovals) {
+      await expect(dashboard.sidebar.item('My Work', 'Approvals'), 'Approvals not shown').toHaveCount(0);
+    }
+    for (const item of profile.myEmployment) {
       await expect(dashboard.sidebar.item('My Employment', item), item).toBeVisible();
+    }
+    for (const item of profile.manageMyTeam ?? []) {
+      await expect(dashboard.sidebar.item('Manage My Team', item), item).toBeVisible();
     }
   });
 
@@ -40,15 +46,18 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
     await expect(dashboard.presenceStatus).toBeVisible();
     await expect(dashboard.myProfileLink).toHaveAttribute('href', '/myprofile');
     await expect(dashboard.manageCompanyButton).toBeEnabled();
-    // People Manager only shows on some accounts.
-    if (await dashboard.peopleManagerButton.isVisible()) await expect(dashboard.peopleManagerButton).toBeEnabled();
+    if (profile.hasPeopleManager) {
+      await expect(dashboard.peopleManagerButton).toBeEnabled();
+    } else {
+      await expect(dashboard.peopleManagerButton).toHaveCount(0);
+    }
   });
 
   await test.step('Details', async () => {
     await expect(dashboard.detailValue('Office Location')).toHaveText(/\S/);
-    // Soft: on a newly onboarded company this shows "N/A" while the My Shift card shows the timing.
-    await expect.soft(dashboard.detailValue('Shift Timing'), 'Shift Timing on the profile card')
-      .toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/);
+    await checkKnownBug({ ticket: null, summary: 'Profile card Shift Timing shows N/A while My Shift shows the timing' }, async () => {
+      await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/, { timeout: 5_000 });
+    });
     await expect(dashboard.detailValue('Reporting Authority')).toHaveText(/\S/);
   });
 

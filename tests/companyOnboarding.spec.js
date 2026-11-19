@@ -12,6 +12,7 @@ import { FinanceSetupPage } from '../pages/FinanceSetupPage.js';
 import { PayrollSetupPage } from '../pages/PayrollSetupPage.js';
 import { LoginPage } from '../pages/LoginPage.js';
 import { saveLatestCompany } from '../support/account.js';
+import { checkKnownBug } from '../support/knownBugs.js';
 
 const OTP_CODE = '555555';
 
@@ -310,8 +311,9 @@ test.describe('Company onboarding', () => {
 
       const row = attendance.leaveRow(data.leaveName);
       await expect(row.getByRole('cell')).toHaveText([data.leaveName, data.leaveCode, '15', '-', 'Active', '']);
-      // Soft: since 20 Nov the backend leaves totalLeavesAnnually at 0 after adding a leave type.
-      await expect.soft(attendance.leavesSetupPanel, 'Total Allocated includes the new leave type').toContainText(/Total Allocated:\s*15 days/);
+      await checkKnownBug({ ticket: 'KAN-235', summary: 'Leaves Setup "Total Allocated" stays 0 days' }, async () => {
+        await expect(attendance.leavesSetupPanel).toContainText(/Total Allocated:\s*15 days/, { timeout: 5_000 });
+      });
 
       await attendance.completeAttendanceSettings();
     });
@@ -388,11 +390,14 @@ test.describe('Company onboarding', () => {
       await payroll.setComponentActive('Deduction Components', 'Loan', true);
       await expect(payroll.componentCard('Deduction Components', 'Loan')).toContainText(/Status:\s*Active/);
 
-      // Benefits: disable Gratuity. The save request is checked, not the card: disabling a
-      // benefit returns 200 but the card and dialog stay "Active" (app bug, not yet ticketed).
+      // Benefits: disable Gratuity. The save request is asserted; the card is a known bug
+      // (the save returns 200 but the card and dialog stay "Active").
       const response = await payroll.setComponentActive('Employee Benefits', 'Gratuity', false);
       expect(response.status()).toBe(200);
       expect(response.request().postDataJSON()).toMatchObject({ isActive: false });
+      await checkKnownBug({ ticket: null, summary: 'Employee Benefits stay Active after being disabled' }, async () => {
+        await expect(payroll.componentCard('Employee Benefits', 'Gratuity')).toContainText(/Status:\s*Inactive/, { timeout: 5_000 });
+      });
 
       await payroll.saveSalaryComponents();
     });
