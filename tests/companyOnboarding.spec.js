@@ -395,7 +395,7 @@ test.describe('Company onboarding', () => {
       const response = await payroll.setComponentActive('Employee Benefits', 'Gratuity', false);
       expect(response.status()).toBe(200);
       expect(response.request().postDataJSON()).toMatchObject({ isActive: false });
-      await checkKnownBug({ ticket: null, summary: 'Employee Benefits stay Active after being disabled' }, async () => {
+      await checkKnownBug({ ticket: 'KAN-237', summary: 'Employee Benefits stay Active after being disabled' }, async () => {
         await expect(payroll.componentCard('Employee Benefits', 'Gratuity')).toContainText(/Status:\s*Inactive/, { timeout: 5_000 });
       });
 

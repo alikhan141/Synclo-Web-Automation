@@ -22,8 +22,17 @@ export class Sidebar {
    * @param {string} name
    */
   item(section, name) {
-    // .first(): some items repeat (e.g. "Payroll Management" is listed twice under My Work).
-    return this.section(section).getByRole('button', { name, exact: true }).first();
+    // .first(): some items repeat (e.g. "Payroll Management" is listed twice under My Work, KAN-238).
+    return this.items(section, name).first();
+  }
+
+  /**
+   * Every menu button with this name in a section (use to check for duplicates).
+   * @param {SidebarSection} section
+   * @param {string} name
+   */
+  items(section, name) {
+    return this.section(section).getByRole('button', { name, exact: true });
   }
 
   /** @param {SidebarSection} section @param {string} name */

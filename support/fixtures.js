@@ -2,8 +2,13 @@
 import { test as base, expect } from '@playwright/test';
 import { resolveAccount } from './account.js';
 import { profileFor } from './profiles.js';
+import { SyncloApi } from './api.js';
+import { AUTH_FILE } from '../playwright.config.js';
 import { LoginPage } from '../pages/LoginPage.js';
 import { DashboardPage } from '../pages/DashboardPage.js';
+import { EmployeeDirectoryPage } from '../pages/EmployeeDirectoryPage.js';
+import { EmployeeProfilePage } from '../pages/EmployeeProfilePage.js';
+import { ProfileUpdatesPage } from '../pages/ProfileUpdatesPage.js';
 
 /**
  * After-login specs import { test, expect } from here instead of @playwright/test.
@@ -15,6 +20,10 @@ import { DashboardPage } from '../pages/DashboardPage.js';
  *   profile: import('./profiles.js').AccountProfile,
  *   loginPage: LoginPage,
  *   dashboard: DashboardPage,
+ *   employeeDirectory: EmployeeDirectoryPage,
+ *   employeeProfile: EmployeeProfilePage,
+ *   profileUpdates: ProfileUpdatesPage,
+ *   api: SyncloApi,
  * }} Fixtures
  */
 
@@ -33,6 +42,21 @@ export const test = base.extend({
   },
   dashboard: async ({ page, account }, use) => {
     await use(new DashboardPage(page, account.fullName));
+  },
+  employeeDirectory: async ({ page, account }, use) => {
+    await use(new EmployeeDirectoryPage(page, account.fullName));
+  },
+  employeeProfile: async ({ page, account }, use) => {
+    await use(new EmployeeProfilePage(page, account.fullName));
+  },
+  profileUpdates: async ({ page, account }, use) => {
+    await use(new ProfileUpdatesPage(page, account.fullName));
+  },
+  // Backend calls for fast data setup; logged in with the session saved by auth.setup.js.
+  api: async ({ account }, use) => {
+    const api = await SyncloApi.fromStorageState(AUTH_FILE, account.url);
+    await use(api);
+    await api.dispose();
   },
 });
 

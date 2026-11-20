@@ -30,6 +30,9 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
     for (const item of profile.myWork) {
       await expect(dashboard.sidebar.item('My Work', item), item).toBeVisible();
     }
+    await checkKnownBug({ ticket: 'KAN-238', summary: 'Sidebar lists "Payroll Management" twice under My Work' }, async () => {
+      await expect(dashboard.sidebar.items('My Work', 'Payroll Management')).toHaveCount(1, { timeout: 5_000 });
+    });
     if (!profile.hasApprovals) {
       await expect(dashboard.sidebar.item('My Work', 'Approvals'), 'Approvals not shown').toHaveCount(0);
     }
@@ -55,9 +58,7 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
 
   await test.step('Details', async () => {
     await expect(dashboard.detailValue('Office Location')).toHaveText(/\S/);
-    await checkKnownBug({ ticket: null, summary: 'Profile card Shift Timing shows N/A while My Shift shows the timing' }, async () => {
-      await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/, { timeout: 5_000 });
-    });
+    await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/);
     await expect(dashboard.detailValue('Reporting Authority')).toHaveText(/\S/);
   });
 
