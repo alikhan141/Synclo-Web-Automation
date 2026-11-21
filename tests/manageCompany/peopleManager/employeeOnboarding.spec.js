@@ -1,22 +1,20 @@
 // @ts-check
-import { test, expect } from '../support/fixtures.js';
-import { SetPasswordPage } from '../pages/SetPasswordPage.js';
-import { ProfileCompletionPage } from '../pages/ProfileCompletionPage.js';
+import { test, expect } from '../../../support/fixtures.js';
+import { SetPasswordPage } from '../../../pages/auth/SetPasswordPage.js';
+import { ProfileCompletionPage } from '../../../pages/employeePortal/ProfileCompletionPage.js';
+import { randomPerson, employeePassword } from '../../../support/testData.js';
 
 // An invited employee accepts the invitation: opens the invite link in a clean browser
 // (no admin session), sets a password and completes the "Complete Your Profile" wizard.
 // The employee is created through the API; the admin-side result is checked through the API.
 
-const FIRST_NAMES = ['Ali', 'Ayesha', 'Hassan', 'Fatima', 'Usama', 'Mahnoor', 'Saad', 'Iqra'];
-const LAST_NAMES = ['Javed', 'Rehman', 'Aslam', 'Nawaz', 'Shah', 'Akhtar', 'Raza', 'Khalid'];
-const pick = (/** @type {string[]} */ list) => list[Math.floor(Math.random() * list.length)];
 
 test('invited employee sets a password and completes their profile', async ({ api, browser }) => {
   const employee = await test.step('Create an employee through the API', async () => {
-    const created = await api.createEmployee({ firstName: pick(FIRST_NAMES), lastName: pick(LAST_NAMES), ...(await api.defaultPlacement()) });
+    const created = await api.createEmployee({ ...randomPerson(), ...(await api.defaultPlacement()) });
     const { inviteLink } = await api.employeeById(created.employeeId);
     expect(inviteLink, 'invite link').toMatch(/^https:\/\/[^/]+\.synclo\.com\/activate\?token=/);
-    const password = `Emp@${Date.now().toString().slice(-6)}x`;
+    const password = employeePassword();
     console.log(`Created ${created.fullName} (${created.employeeCode}), login ${created.workEmail} / ${password}`);
     return { ...created, inviteLink: /** @type {string} */ (inviteLink), password };
   });

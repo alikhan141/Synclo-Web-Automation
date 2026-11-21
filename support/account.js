@@ -5,6 +5,9 @@ import path from 'node:path';
 /** Written by the onboarding test when a company finishes onboarding (gitignored). */
 export const LATEST_COMPANY_FILE = 'playwright/.auth/latest-company.json';
 
+/** Login session saved by tests/setup/auth.setup.js and loaded by the 'app' project (gitignored). */
+export const AUTH_FILE = 'playwright/.auth/qa.json';
+
 /**
  * @typedef {{ url: string, username: string, password: string, fullName: string,
  *   company?: string, onboardedAt?: string, source: 'latest' | 'env' }} Account

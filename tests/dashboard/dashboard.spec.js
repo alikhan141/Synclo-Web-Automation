@@ -1,6 +1,6 @@
 // @ts-check
-import { test, expect } from '../support/fixtures.js';
-import { checkKnownBug } from '../support/knownBugs.js';
+import { test, expect } from '../../support/fixtures.js';
+import { checkKnownBug } from '../../support/knownBugs.js';
 
 // Read-only checks: never click Check-Out, Raise Ticket or Change Cover here.
 // What the account should show (sidebar items, optional buttons) comes from support/profiles.js.
@@ -58,7 +58,8 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
 
   await test.step('Details', async () => {
     await expect(dashboard.detailValue('Office Location')).toHaveText(/\S/);
-    await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM)$/);
+    // Shows the shift only after the user clocks in for the day; N/A before that (tests don't clock in).
+    await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^(N\/A|\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM))$/);
     await expect(dashboard.detailValue('Reporting Authority')).toHaveText(/\S/);
   });
 

@@ -1,14 +1,13 @@
 // @ts-check
 import { test as base, expect } from '@playwright/test';
-import { resolveAccount } from './account.js';
+import { resolveAccount, AUTH_FILE } from './account.js';
 import { profileFor } from './profiles.js';
 import { SyncloApi } from './api.js';
-import { AUTH_FILE } from '../playwright.config.js';
-import { LoginPage } from '../pages/LoginPage.js';
-import { DashboardPage } from '../pages/DashboardPage.js';
-import { EmployeeDirectoryPage } from '../pages/EmployeeDirectoryPage.js';
-import { EmployeeProfilePage } from '../pages/EmployeeProfilePage.js';
-import { ProfileUpdatesPage } from '../pages/ProfileUpdatesPage.js';
+import { LoginPage } from '../pages/auth/LoginPage.js';
+import { DashboardPage } from '../pages/dashboard/DashboardPage.js';
+import { EmployeeDirectoryPage } from '../pages/manageCompany/peopleManager/EmployeeDirectoryPage.js';
+import { EmployeeProfilePage } from '../pages/manageCompany/peopleManager/EmployeeProfilePage.js';
+import { ProfileUpdatesPage } from '../pages/manageCompany/peopleManager/ProfileUpdatesPage.js';
 
 /**
  * After-login specs import { test, expect } from here instead of @playwright/test.

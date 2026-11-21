@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /** Company login page: <company>.synclo.com/login */
 export class LoginPage extends BasePage {

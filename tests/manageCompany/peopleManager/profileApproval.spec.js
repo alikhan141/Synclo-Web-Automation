@@ -1,21 +1,19 @@
 // @ts-check
-import { test, expect } from '../support/fixtures.js';
-import { acceptInviteAndCompleteProfile } from '../support/employeeFlows.js';
-import { checkKnownBug } from '../support/knownBugs.js';
+import { test, expect } from '../../../support/fixtures.js';
+import { acceptInviteAndCompleteProfile } from '../../../support/employeeFlows.js';
+import { checkKnownBug } from '../../../support/knownBugs.js';
+import { randomPerson, employeePassword } from '../../../support/testData.js';
 
 // PeopleManager › Employee Profile Updates: the admin reviews a submitted employee profile
 // and approves it. Approval = Edit Job Details with the required fields and the statuses
 // Confirmed / Active (the app has no separate Approve button).
 
-const FIRST_NAMES = ['Bilal', 'Areeba', 'Taha', 'Zoya', 'Haris', 'Laiba', 'Fahad', 'Anum'];
-const LAST_NAMES = ['Farooq', 'Iqbal', 'Sultan', 'Haider', 'Latif', 'Saeed', 'Abbasi', 'Rana'];
-const pick = (/** @type {string[]} */ list) => list[Math.floor(Math.random() * list.length)];
 
 test('admin approves a submitted employee profile', async ({ api, browser, profileUpdates, employeeProfile, employeeDirectory }) => {
   const employee = await test.step('Setup: employee is invited and submits their profile', async () => {
-    const created = await api.createEmployee({ firstName: pick(FIRST_NAMES), lastName: pick(LAST_NAMES), ...(await api.defaultPlacement()) });
+    const created = await api.createEmployee({ ...randomPerson(), ...(await api.defaultPlacement()) });
     const { inviteLink } = await api.employeeById(created.employeeId);
-    await acceptInviteAndCompleteProfile(browser, { inviteLink: /** @type {string} */ (inviteLink), fullName: created.fullName }, `Emp@${Date.now().toString().slice(-6)}x`);
+    await acceptInviteAndCompleteProfile(browser, { inviteLink: /** @type {string} */ (inviteLink), fullName: created.fullName }, employeePassword());
     console.log(`Submitted profile: ${created.fullName} (${created.employeeCode})`);
     return created;
   });

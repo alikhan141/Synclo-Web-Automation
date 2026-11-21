@@ -1,18 +1,18 @@
 // @ts-check
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { SignupPage } from '../pages/SignupPage.js';
-import { SetPasswordPage } from '../pages/SetPasswordPage.js';
-import { OnboardingPage } from '../pages/OnboardingPage.js';
-import { DepartmentsPage } from '../pages/DepartmentsPage.js';
-import { GradesDesignationsPage } from '../pages/GradesDesignationsPage.js';
-import { AdminProfilePage } from '../pages/AdminProfilePage.js';
-import { AttendanceSettingsPage } from '../pages/AttendanceSettingsPage.js';
-import { FinanceSetupPage } from '../pages/FinanceSetupPage.js';
-import { PayrollSetupPage } from '../pages/PayrollSetupPage.js';
-import { LoginPage } from '../pages/LoginPage.js';
-import { saveLatestCompany } from '../support/account.js';
-import { checkKnownBug } from '../support/knownBugs.js';
+import { SignupPage } from '../../pages/auth/SignupPage.js';
+import { SetPasswordPage } from '../../pages/auth/SetPasswordPage.js';
+import { OnboardingPage } from '../../pages/onboarding/OnboardingPage.js';
+import { DepartmentsPage } from '../../pages/onboarding/DepartmentsPage.js';
+import { GradesDesignationsPage } from '../../pages/onboarding/GradesDesignationsPage.js';
+import { AdminProfilePage } from '../../pages/onboarding/AdminProfilePage.js';
+import { AttendanceSettingsPage } from '../../pages/onboarding/AttendanceSettingsPage.js';
+import { FinanceSetupPage } from '../../pages/onboarding/FinanceSetupPage.js';
+import { PayrollSetupPage } from '../../pages/onboarding/PayrollSetupPage.js';
+import { LoginPage } from '../../pages/auth/LoginPage.js';
+import { saveLatestCompany } from '../../support/account.js';
+import { checkKnownBug } from '../../support/knownBugs.js';
 
 const OTP_CODE = '555555';
 
@@ -283,7 +283,7 @@ test.describe('Company onboarding', () => {
       await attendance.enableBreakMapping();
       await attendance.addBreakType({
         title: data.breakTitle,
-        iconPath: path.join(__dirname, 'fixtures', 'break-icon.png'),
+        iconPath: path.join(import.meta.dirname, 'test-data', 'break-icon.png'),
         maxMinutes: '20',
       });
       const card = attendance.breakCard(data.breakTitle);

@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { AppPage } from './AppPage.js';
+import { AppPage } from '../AppPage.js';
 
 /**
  * Employee dashboard: <company>.synclo.com/dashboard (first page after login).

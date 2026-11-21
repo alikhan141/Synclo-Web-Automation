@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /**
  * Employee's own first login, after setting the password (/employeefirstlogin):

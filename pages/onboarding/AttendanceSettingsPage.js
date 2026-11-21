@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /**
  * Onboarding wizard stage 3: Attendance Settings. Sub-tabs unlock in order:

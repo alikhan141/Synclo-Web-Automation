@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /** First login on the company subdomain: /employeefirstlogin?token=... */
 export class SetPasswordPage extends BasePage {

@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /**
  * Onboarding wizard stage 4: Finance Setup. Sub-sections are buttons (not tabs):

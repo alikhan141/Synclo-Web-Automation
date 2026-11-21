@@ -1,6 +1,6 @@
 // @ts-check
-import { test as setup } from '../support/fixtures.js';
-import { AUTH_FILE } from '../playwright.config.js';
+import { test as setup } from '../../support/fixtures.js';
+import { AUTH_FILE } from '../../support/account.js';
 
 /** Logs in once and saves the session for the 'app' project. */
 setup('log in to the test company', async ({ page, account, loginPage }) => {

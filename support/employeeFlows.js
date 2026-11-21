@@ -1,6 +1,6 @@
 // @ts-check
-import { SetPasswordPage } from '../pages/SetPasswordPage.js';
-import { ProfileCompletionPage } from '../pages/ProfileCompletionPage.js';
+import { SetPasswordPage } from '../pages/auth/SetPasswordPage.js';
+import { ProfileCompletionPage } from '../pages/employeePortal/ProfileCompletionPage.js';
 
 /**
  * Employee side of the invitation, for specs that need a submitted profile as setup:

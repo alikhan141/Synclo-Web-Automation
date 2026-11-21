@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /** Onboarding wizard stage 2: "Complete Your Admin Profile" (the signed-up user as an employee). */
 export class AdminProfilePage extends BasePage {

@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /** Onboarding wizard step 2: Departments tab and its Create / Edit / Delete dialogs. */
 export class DepartmentsPage extends BasePage {

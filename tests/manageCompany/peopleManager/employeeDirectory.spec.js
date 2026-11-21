@@ -1,19 +1,17 @@
 // @ts-check
-import { test, expect } from '../support/fixtures.js';
-import { checkKnownBug } from '../support/knownBugs.js';
+import { test, expect } from '../../../support/fixtures.js';
+import { checkKnownBug } from '../../../support/knownBugs.js';
+import { randomPerson } from '../../../support/testData.js';
 
 // PeopleManager › Employee Directory. The employee under test is created through the API
 // (fast setup); everything else is checked in the UI. Read-only in the UI: no Resend Invite,
 // Delete, Edit or Add New Employee clicks.
 
-const FIRST_NAMES = ['Zain', 'Sana', 'Omar', 'Hira', 'Faisal', 'Maryam', 'Kamran', 'Nida'];
-const LAST_NAMES = ['Malik', 'Qureshi', 'Siddiqui', 'Chaudhry', 'Butt', 'Ansari', 'Mirza', 'Hashmi'];
-const pick = (/** @type {string[]} */ list) => list[Math.floor(Math.random() * list.length)];
 
 test('employee directory lists a new employee and opens their profile', async ({ api, employeeDirectory, employeeProfile }) => {
   const employee = await test.step('Create an employee through the API', async () => {
     const placement = await api.defaultPlacement();
-    const created = await api.createEmployee({ firstName: pick(FIRST_NAMES), lastName: pick(LAST_NAMES), ...placement });
+    const created = await api.createEmployee({ ...randomPerson(), ...placement });
     console.log(`Created ${created.fullName} (${created.employeeCode})`);
     return { ...created, ...placement };
   });
@@ -22,9 +20,11 @@ test('employee directory lists a new employee and opens their profile', async ({
 
   await test.step('Summary counters match the employee records', async () => {
     const all = await api.employees();
-    const count = (/** @type {string} */ status) => String(all.filter((/** @type {import('../support/api.js').Employee} */ e) => e.systemStatusName === status).length);
-    await expect(employeeDirectory.statCount('Active')).toHaveText(count('Active'));
-    await expect(employeeDirectory.statCount('Invites Sent')).toHaveText(count('Invite Sent'));
+    /** @param {(e: import('../../../support/api.js').Employee) => boolean} match */
+    const count = (match) => String(all.filter(match).length);
+    await expect(employeeDirectory.statCount('Active')).toHaveText(count((e) => e.systemStatusName === 'Active'));
+    // Counts employee status "Invite Sent": not yet accepted, plus submitted profiles awaiting approval.
+    await expect(employeeDirectory.statCount('Invites Sent')).toHaveText(count((e) => e.employeeStatusName === 'Invite Sent'));
     for (const label of /** @type {const} */ (['Resigned/Terminated', 'On Probation', 'In Draft'])) {
       await expect(employeeDirectory.statCount(label), label).toHaveText(/^\d+$/);
     }

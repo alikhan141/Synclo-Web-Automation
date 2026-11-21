@@ -1,6 +1,6 @@
 // @ts-check
 import { expect } from '@playwright/test';
-import { BasePage } from './BasePage.js';
+import { BasePage } from '../BasePage.js';
 
 /**
  * Onboarding wizard stage 5: Payroll Setup. Tabs: Payroll Cycle, Payroll Accounts,

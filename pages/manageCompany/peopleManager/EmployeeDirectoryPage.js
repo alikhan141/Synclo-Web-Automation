@@ -1,5 +1,5 @@
 // @ts-check
-import { AppPage } from './AppPage.js';
+import { AppPage } from '../../AppPage.js';
 
 /** Manage Company › PeopleManager › Employee Directory (/Employees): summary counters and employee cards. */
 export class EmployeeDirectoryPage extends AppPage {

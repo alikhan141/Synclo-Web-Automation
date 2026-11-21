@@ -1,5 +1,5 @@
 // @ts-check
-import { AppPage } from './AppPage.js';
+import { AppPage } from '../../AppPage.js';
 
 /**
  * Manage Company › PeopleManager › Employee Profile Updates (/ProfileUpdateApprovals).

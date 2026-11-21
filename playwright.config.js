@@ -1,12 +1,10 @@
 // @ts-check
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
-import { resolveAccount } from './support/account.js';
+import { resolveAccount, AUTH_FILE } from './support/account.js';
 
 // After-login credentials live in a local, gitignored .env (see .env.example).
 if (existsSync('.env')) process.loadEnvFile('.env');
-
-export const AUTH_FILE = 'playwright/.auth/qa.json';
 
 /** Company the after-login projects use: latest onboarded, else .env (ACCOUNT=latest|env). */
 function afterLoginBaseURL() {
@@ -33,9 +31,9 @@ const browser = process.env.HEADLESS
       },
     };
 
-// After-login projects (devstaging company): QUIC must stay ON. With QUIC disabled,
-// full Chromium falls back to TCP and devstaging.synclo.com resets every TCP connection
-// (net::ERR_CONNECTION_RESET); it only loads over HTTP/3. Onboarding keeps --disable-quic.
+// After-login projects (company subdomains): QUIC must stay ON. With QUIC disabled,
+// full Chromium falls back to TCP and some company sites (e.g. devstaging.synclo.com) reset every TCP connection
+// (net::ERR_CONNECTION_RESET) and only load over HTTP/3. Onboarding keeps --disable-quic.
 const appBrowser = {
   ...browser,
   launchOptions: {
@@ -82,7 +80,7 @@ export default defineConfig({
       testMatch: /companyOnboarding\.spec\.js/,
       use: browser,
     },
-    // After-login: log in once to the QA account and save the session.
+    // After-login: log in once (latest onboarded company, or .env) and save the session.
     {
       name: 'setup',
       testMatch: /\.setup\.js/,

@@ -1,5 +1,5 @@
 // @ts-check
-import { AppPage } from './AppPage.js';
+import { AppPage } from '../../AppPage.js';
 
 /** Admin view of one employee (/ViewEditEmployeeProfile?id=...), opened from the Employee Directory. */
 export class EmployeeProfilePage extends AppPage {
