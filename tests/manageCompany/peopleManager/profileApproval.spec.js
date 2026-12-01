@@ -33,7 +33,7 @@ test('admin approves a submitted employee profile', async ({ api, browser, profi
     await expect(employeeProfile.employeeName).toHaveText(employee.fullName);
     await expect(employeeProfile.field('Date of Birth')).toHaveText('1995-05-15');
     await expect(employeeProfile.field('Gender')).toHaveText('Male');
-    await expect(employeeProfile.field('System Status')).toHaveText('Pending');
+    await expect(employeeProfile.field('System Status')).toHaveText('Activation Pending');
   });
 
   const joiningDate = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local date

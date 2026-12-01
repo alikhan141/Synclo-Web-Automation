@@ -22,7 +22,8 @@ test('employee directory lists a new employee and opens their profile', async ({
     const all = await api.employees();
     /** @param {(e: import('../../../support/api.js').Employee) => boolean} match */
     const count = (match) => String(all.filter(match).length);
-    await expect(employeeDirectory.statCount('Active')).toHaveText(count((e) => e.systemStatusName === 'Active'));
+    // Counts employee status "Confirmed", including profiles whose system status is still Activation Pending.
+    await expect(employeeDirectory.statCount('Active')).toHaveText(count((e) => e.employeeStatusName === 'Confirmed'));
     // Counts employee status "Invite Sent": not yet accepted, plus submitted profiles awaiting approval.
     await expect(employeeDirectory.statCount('Invites Sent')).toHaveText(count((e) => e.employeeStatusName === 'Invite Sent'));
     for (const label of /** @type {const} */ (['Resigned/Terminated', 'On Probation', 'In Draft'])) {
@@ -61,12 +62,11 @@ test('employee directory lists a new employee and opens their profile', async ({
   });
 
   await test.step('Account password is never revealed', async () => {
-    await expect(employeeProfile.field('Account Password')).toHaveText(/^\*+$/);
+    // The profile no longer shows an Account Password field (removed since KAN-236).
+    await expect(employeeProfile.profilePanel.getByText('Account Password', { exact: true })).toHaveCount(0);
     const record = await api.employee(employeeProfile.encryptedId());
-    await checkKnownBug({ ticket: 'KAN-236', summary: 'Employee password returned by the API and revealed on the profile' }, async () => {
+    await checkKnownBug({ ticket: 'KAN-236', summary: 'Employee password returned by the employee API' }, async () => {
       expect(record.password, 'employee API returns no password').toBeFalsy();
-      await employeeProfile.showPasswordButton.click();
-      await expect(employeeProfile.field('Account Password')).toHaveText(/^\*+$/, { timeout: 3_000 });
     });
   });
 

@@ -56,7 +56,7 @@ test('invited employee sets a password and completes their profile', async ({ ap
       await wizard.completeOnboarding();
       const record = await api.employeeById(employee.employeeId);
       expect(record.profileCompleted, 'profileCompleted').toBe(true);
-      expect(record.systemStatusName, 'system status').toBe('Pending');
+      expect(record.systemStatusName, 'system status').toBe('Activation Pending');
     });
   } finally {
     await context.close();

@@ -20,7 +20,6 @@ export class EmployeeProfilePage extends AppPage {
     this.profilePanel = page.getByRole('tabpanel', { name: 'Employee Profile' });
     this.employeeName = this.profilePanel.getByRole('heading', { level: 2 });
     this.employeeCode = this.employeeName.locator('xpath=following-sibling::p[1]');
-    this.showPasswordButton = this.profilePanel.getByRole('button', { name: 'Show password' });
 
     // Employment Details › Edit opens "Edit Job Details". Setting the statuses here is how
     // an admin approves a submitted profile (there is no separate Approve button).

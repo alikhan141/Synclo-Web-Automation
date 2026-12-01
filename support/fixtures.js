@@ -3,6 +3,7 @@ import { test as base, expect } from '@playwright/test';
 import { resolveAccount, AUTH_FILE } from './account.js';
 import { profileFor } from './profiles.js';
 import { SyncloApi } from './api.js';
+import { CheckInPrompt } from '../pages/components/CheckInPrompt.js';
 import { LoginPage } from '../pages/auth/LoginPage.js';
 import { DashboardPage } from '../pages/dashboard/DashboardPage.js';
 import { EmployeeDirectoryPage } from '../pages/manageCompany/peopleManager/EmployeeDirectoryPage.js';
@@ -28,6 +29,11 @@ import { ProfileUpdatesPage } from '../pages/manageCompany/peopleManager/Profile
 
 /** @type {import('@playwright/test').TestType<import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions & Fixtures, import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions>} */
 export const test = base.extend({
+  // Every after-login page: close the "Mark Check-in" prompt whenever it shows up.
+  page: async ({ page }, use) => {
+    await new CheckInPrompt(page).dismissAutomatically();
+    await use(page);
+  },
   // eslint-disable-next-line no-empty-pattern
   account: async ({}, use) => {
     await use(resolveAccount());

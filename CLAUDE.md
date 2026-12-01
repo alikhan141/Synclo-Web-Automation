@@ -35,7 +35,8 @@
 - One spec file per feature area, in its module folder (e.g. tests/manageCompany/peopleManager/employeeDirectory.spec.js), each with its own page object in the matching pages/ folder. The one-spec rule above applies to onboarding only.
 - Each spec holds a single test that opens the page once; group the checks with `test.step(...)` per section. Don't split a page into several separate tests.
 - Keep `--disable-quic` OFF for the after-login projects: devstaging.synclo.com resets every TCP connection from full Chromium (ERR_CONNECTION_RESET) and only loads over QUIC/HTTP3. Retry page navigations, since QUIC occasionally drops one (ERR_QUIC_PROTOCOL_ERROR).
-- Log in once in a setup step and save the session (in playwright/.auth/, which is gitignored), so every after-login test starts already logged in. Reuse pages/auth/LoginPage.js.
+- Log in once in tests/setup/auth.setup.js through the API (`SyncloApi.loginState()`) and save the session (in playwright/.auth/, which is gitignored), so every after-login test starts already logged in without the login screen. The login screen itself is tested in the UI by the onboarding test (pages/auth/LoginPage.js).
+- support/fixtures.js closes the "Mark Check-in" prompt with Cancel on every page (pages/components/CheckInPrompt.js). Don't check in from tests.
 - Read login credentials from latest-company.json or environment variables (support/account.js). Never hardcode or commit them.
 - Don't click actions that change data (Check-Out, Raise Ticket, Change Cover, and so on) unless asked; assert what the page shows.
 

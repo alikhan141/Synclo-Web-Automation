@@ -23,9 +23,13 @@ export const API_URL = 'https://demoapi.synclo.com/api/';
  * Endpoints and payloads are copied from what the web app sends (browser Network tab).
  */
 export class SyncloApi {
-  /** @param {import('@playwright/test').APIRequestContext} request */
-  constructor(request) {
+  /**
+   * @param {import('@playwright/test').APIRequestContext} request
+   * @param {string} [token] sent as Bearer when the context doesn't already send it
+   */
+  constructor(request, token) {
     this.request = request;
+    this.headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   }
 
   /**
@@ -47,6 +51,53 @@ export class SyncloApi {
     return new SyncloApi(request);
   }
 
+  /**
+   * Logs in through the API and returns a Playwright storageState with the same
+   * localStorage the web app writes after a UI login (the session has no cookies).
+   * Used by tests/setup/auth.setup.js so after-login specs skip the login screen.
+   * @param {{ url: string, username: string, password: string }} account
+   */
+  static async loginState(account) {
+    const origin = new URL(account.url).origin;
+    const request = await playwrightRequest.newContext({ baseURL: API_URL });
+    try {
+      const response = await request.post('core/auth/login', {
+        data: { email: account.username, password: account.password, subdomain: new URL(account.url).host },
+      });
+      const login = await response.json().catch(() => ({}));
+      if (!response.ok() || !login.token) {
+        throw new Error(`API login failed for ${account.username} on ${origin}: ${response.status()} ${login.message ?? ''}`);
+      }
+      const company = (await new SyncloApi(request, login.token).company()) ?? {};
+      /** @type {Record<string, unknown>} */
+      const values = {
+        token: login.token,
+        access_token: login.access_token,
+        refresh_token: login.refresh_token,
+        companyId: login.companyId,
+        user: login.user,
+        roleIds: login.user.roleIds,
+        roleNames: login.user.roles,
+        is2FAEnabled: login.is2FAEnabled,
+        // Redux-persist store: language and the company's currency.
+        'persist:synclo': {
+          language: JSON.stringify({ code: 'en' }),
+          currency: JSON.stringify({ code: company.currency ?? 'PKR', symbol: company.currencySymbol ?? 'Rs' }),
+          _persist: JSON.stringify({ version: 1, rehydrated: true }),
+        },
+      };
+      return {
+        cookies: [],
+        origins: [{
+          origin,
+          localStorage: Object.entries(values).map(([name, value]) => ({ name, value: typeof value === 'string' ? value : JSON.stringify(value) })),
+        }],
+      };
+    } finally {
+      await request.dispose();
+    }
+  }
+
   async dispose() {
     await this.request.dispose();
   }
@@ -61,7 +112,7 @@ export class SyncloApi {
    * @param {object} [body]
    */
   async call(method, path, body) {
-    const response = await this.request[method](path, body === undefined ? undefined : { data: body });
+    const response = await this.request[method](path, { headers: this.headers, data: body });
     const text = await response.text();
     /** @type {any} */
     let json;

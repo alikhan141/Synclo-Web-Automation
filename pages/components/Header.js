@@ -14,7 +14,7 @@ export class Header {
       .last();
     this.searchEmployee = this.root.getByPlaceholder('Search Employee...');
     // Attendance action depends on the user's state: Check-In, Check-Out, or Mark Break.
-    this.attendanceButton = this.root.getByRole('button', { name: /^(Check-In|Check-Out|Mark Break)$/ });
+    this.attendanceButton = this.root.getByRole('button', { name: /^(Check-In|Check-Out)$/ });
     this.checkOutButton = this.root.getByRole('button', { name: 'Check-Out', exact: true });
     // Date and time next to Check-Out (only while checked in), e.g. "Thu, Nov 12, 2026 | 10:16 PM".
     this.date = this.root.getByText(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
