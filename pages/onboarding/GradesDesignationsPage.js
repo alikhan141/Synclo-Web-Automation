@@ -31,6 +31,7 @@ export class GradesDesignationsPage extends BasePage {
     this.gradesPanel = page.getByRole('tabpanel', { name: 'Grades', exact: true });
     this.enableGradeSystemButton = this.gradesPanel.getByRole('button', { name: 'Enable Grade System' });
     this.skipGradeSystemButton = this.gradesPanel.getByRole('button', { name: 'Skip Grade System' });
+    this.gradeSystemDisabledHeading = this.gradesPanel.getByRole('heading', { name: 'Grade System Disabled' });
     this.createGradeButton = this.gradesPanel.getByRole('button', { name: /^(Create|Add) Grade$/ });
     this.gradeDialog = page.getByRole('dialog', { name: 'Create Grade' });
     this.gradeCodeInput = this.gradeDialog.getByPlaceholder('e.g., G1');
@@ -98,6 +99,12 @@ export class GradesDesignationsPage extends BasePage {
   async openGrades() {
     await this.gradesTab.click();
     await expect(this.gradesTab).toHaveAttribute('aria-selected', 'true');
+  }
+
+  async skipGradeSystem() {
+    await this.skipGradeSystemButton.click();
+    await expect(this.skipGradeSystemButton).toBeHidden();
+    await expect(this.gradeSystemDisabledHeading).toBeVisible();
   }
 
   async enableGradeSystem() {

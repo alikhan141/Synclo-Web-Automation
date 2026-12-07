@@ -26,7 +26,8 @@ export class DashboardPage extends AppPage {
     // Notice carousel
     this.viewAllNoticesLink = page.getByRole('link', { name: 'View All Notices' });
     // Title of the current notice: the heading inside the card that holds View All Notices.
-    this.noticeCard = page.locator('div')
+    this.noticeCard = page
+      .locator('div')
       .filter({ has: this.viewAllNoticesLink })
       .filter({ has: page.getByRole('heading') })
       .last();

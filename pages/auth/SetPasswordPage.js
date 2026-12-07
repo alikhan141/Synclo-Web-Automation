@@ -1,5 +1,4 @@
 // @ts-check
-import { expect } from '@playwright/test';
 import { BasePage } from '../BasePage.js';
 
 /** First login on the company subdomain: /employeefirstlogin?token=... */

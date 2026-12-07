@@ -34,9 +34,7 @@ export class EmployeeProfilePage extends AppPage {
    * @param {'Salary Mode' | 'Employment Type' | 'Work Mode' | 'Employee Status' | 'System Status' | 'Duration of Probation Period'} label
    */
   jobDetailsSelect(label) {
-    return this.jobDetailsDialog
-      .getByText(new RegExp(`^${label}`))
-      .locator('xpath=following::*[@role="combobox"][1]');
+    return this.jobDetailsDialog.getByText(new RegExp(`^${label}`)).locator('xpath=following::*[@role="combobox"][1]');
   }
 
   /**

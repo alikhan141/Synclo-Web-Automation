@@ -18,7 +18,10 @@ export async function checkKnownBug({ ticket, summary }, check) {
   const { annotations } = test.info();
   try {
     await check();
-    annotations.push({ type: 'known bug fixed?', description: `${summary}: ${ref} no longer reproduces. Remove this workaround.` });
+    annotations.push({
+      type: 'known bug fixed?',
+      description: `${summary}: ${ref} no longer reproduces. Remove this workaround.`,
+    });
     console.log(`[known bug] ${ticket ?? summary} no longer reproduces`);
   } catch {
     annotations.push({ type: 'known bug', description: `${summary}: ${ref}` });

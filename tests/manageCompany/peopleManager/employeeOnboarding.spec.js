@@ -8,7 +8,6 @@ import { randomPerson, employeePassword } from '../../../support/testData.js';
 // (no admin session), sets a password and completes the "Complete Your Profile" wizard.
 // The employee is created through the API; the admin-side result is checked through the API.
 
-
 test('invited employee sets a password and completes their profile', async ({ api, browser }) => {
   const employee = await test.step('Create an employee through the API', async () => {
     const created = await api.createEmployee({ ...randomPerson(), ...(await api.defaultPlacement()) });

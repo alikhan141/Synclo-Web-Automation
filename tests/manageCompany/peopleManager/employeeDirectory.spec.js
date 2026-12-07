@@ -7,8 +7,11 @@ import { randomPerson } from '../../../support/testData.js';
 // (fast setup); everything else is checked in the UI. Read-only in the UI: no Resend Invite,
 // Delete, Edit or Add New Employee clicks.
 
-
-test('employee directory lists a new employee and opens their profile', async ({ api, employeeDirectory, employeeProfile }) => {
+test('employee directory lists a new employee and opens their profile', async ({
+  api,
+  employeeDirectory,
+  employeeProfile,
+}) => {
   const employee = await test.step('Create an employee through the API', async () => {
     const placement = await api.defaultPlacement();
     const created = await api.createEmployee({ ...randomPerson(), ...placement });
@@ -25,7 +28,9 @@ test('employee directory lists a new employee and opens their profile', async ({
     // Counts employee status "Confirmed", including profiles whose system status is still Activation Pending.
     await expect(employeeDirectory.statCount('Active')).toHaveText(count((e) => e.employeeStatusName === 'Confirmed'));
     // Counts employee status "Invite Sent": not yet accepted, plus submitted profiles awaiting approval.
-    await expect(employeeDirectory.statCount('Invites Sent')).toHaveText(count((e) => e.employeeStatusName === 'Invite Sent'));
+    await expect(employeeDirectory.statCount('Invites Sent')).toHaveText(
+      count((e) => e.employeeStatusName === 'Invite Sent'),
+    );
     for (const label of /** @type {const} */ (['Resigned/Terminated', 'On Probation', 'In Draft'])) {
       await expect(employeeDirectory.statCount(label), label).toHaveText(/^\d+$/);
     }

@@ -11,7 +11,9 @@ import { SyncloApi } from '../../support/api.js';
  * The login screen itself is covered in the UI by the onboarding test.
  */
 setup('log in to the test company', async ({ account }) => {
-  console.log(`Logging in to ${account.url} as ${account.fullName} (from ${account.source === 'latest' ? 'latest onboarded company' : '.env'})`);
+  console.log(
+    `Logging in to ${account.url} as ${account.fullName} (from ${account.source === 'latest' ? 'latest onboarded company' : '.env'})`,
+  );
   const state = await SyncloApi.loginState(account);
   mkdirSync(path.dirname(AUTH_FILE), { recursive: true });
   writeFileSync(AUTH_FILE, JSON.stringify(state, null, 2));

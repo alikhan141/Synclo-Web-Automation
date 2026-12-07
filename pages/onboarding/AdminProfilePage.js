@@ -24,8 +24,9 @@ export class AdminProfilePage extends BasePage {
     this.employmentTypeSelect = this.#field('Employment Type').getByRole('combobox');
     this.workModeSelect = this.#field('Work Mode').getByRole('combobox');
 
-    // Salary Information (read-only, labelled "Auto-filled from grade")
-    this.basicSalaryInput = page.getByPlaceholder('Enter salary amount');
+    // Salary Information: read-only "Auto-filled from grade" with the grade system on,
+    // a typed number input when it was skipped.
+    this.basicSalaryInput = page.getByPlaceholder(/^Enter (salary amount|basic salary)$/);
 
     // Access Details (locked, taken from the login)
     this.usernameInput = this.#field('Username').getByRole('textbox');
@@ -47,20 +48,21 @@ export class AdminProfilePage extends BasePage {
       .filter({ has: this.page.locator('label', { hasText: new RegExp(`^${label}`) }) });
   }
 
-
   async expectLoaded() {
     await expect(this.heading).toBeVisible({ timeout: 30_000 });
   }
 
   /**
-   * @param {{ personalEmail: string, gender: string, department: string, designation: string, grade?: string }} profile
+   * Pass `grade` when the grade system is on (salary is filled from it), or `basicSalary` when it was skipped.
+   * @param {{ personalEmail: string, gender: string, department: string, designation: string, grade?: string, basicSalary?: string }} profile
    */
-  async fillProfile({ personalEmail, gender, department, designation, grade }) {
+  async fillProfile({ personalEmail, gender, department, designation, grade, basicSalary }) {
     await this.personalEmailInput.fill(personalEmail);
     await this.choose(this.genderSelect, gender);
     await this.choose(this.departmentSelect, department);
     await this.choose(this.designationSelect, designation);
     if (grade) await this.choose(this.gradeSelect, grade);
+    if (basicSalary) await this.basicSalaryInput.fill(basicSalary);
   }
 
   async complete() {

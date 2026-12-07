@@ -8,12 +8,21 @@ import { randomPerson, employeePassword } from '../../../support/testData.js';
 // and approves it. Approval = Edit Job Details with the required fields and the statuses
 // Confirmed / Active (the app has no separate Approve button).
 
-
-test('admin approves a submitted employee profile', async ({ api, browser, profileUpdates, employeeProfile, employeeDirectory }) => {
+test('admin approves a submitted employee profile', async ({
+  api,
+  browser,
+  profileUpdates,
+  employeeProfile,
+  employeeDirectory,
+}) => {
   const employee = await test.step('Setup: employee is invited and submits their profile', async () => {
     const created = await api.createEmployee({ ...randomPerson(), ...(await api.defaultPlacement()) });
     const { inviteLink } = await api.employeeById(created.employeeId);
-    await acceptInviteAndCompleteProfile(browser, { inviteLink: /** @type {string} */ (inviteLink), fullName: created.fullName }, employeePassword());
+    await acceptInviteAndCompleteProfile(
+      browser,
+      { inviteLink: /** @type {string} */ (inviteLink), fullName: created.fullName },
+      employeePassword(),
+    );
     console.log(`Submitted profile: ${created.fullName} (${created.employeeCode})`);
     return created;
   });
@@ -23,9 +32,14 @@ test('admin approves a submitted employee profile', async ({ api, browser, profi
     await expect(profileUpdates.pendingProfilesTab).toHaveAttribute('aria-selected', 'true');
     await expect(profileUpdates.row(employee.employeeCode)).toContainText(employee.fullName);
     await expect(profileUpdates.status(employee.employeeCode)).toHaveText(/Pending/);
-    await checkKnownBug({ ticket: 'KAN-239', summary: 'Submitted profile is labelled "Submission Pending"' }, async () => {
-      await expect(profileUpdates.status(employee.employeeCode)).not.toHaveText('Submission Pending', { timeout: 3_000 });
-    });
+    await checkKnownBug(
+      { ticket: 'KAN-239', summary: 'Submitted profile is labelled "Submission Pending"' },
+      async () => {
+        await expect(profileUpdates.status(employee.employeeCode)).not.toHaveText('Submission Pending', {
+          timeout: 3_000,
+        });
+      },
+    );
   });
 
   await test.step('View Details shows the submitted profile, still Pending', async () => {
@@ -40,8 +54,12 @@ test('admin approves a submitted employee profile', async ({ api, browser, profi
 
   await test.step('Approve: Edit Job Details with statuses Confirmed / Active', async () => {
     await employeeProfile.approveWithJobDetails({
-      joiningDate, salaryMode: 'Monthly', employmentType: 'Full-Time', workMode: 'On-Site',
-      employeeStatus: 'Confirmed', systemStatus: 'Active',
+      joiningDate,
+      salaryMode: 'Monthly',
+      employmentType: 'Full-Time',
+      workMode: 'On-Site',
+      employeeStatus: 'Confirmed',
+      systemStatus: 'Active',
     });
     await expect(employeeProfile.field('Employee Status')).toHaveText('Confirmed');
     await expect(employeeProfile.field('System Status')).toHaveText('Active');
@@ -61,8 +79,11 @@ test('admin approves a submitted employee profile', async ({ api, browser, profi
     const record = await api.employeeById(employee.employeeId);
     expect(record.systemStatusName, 'system status').toBe('Active');
     expect(record.employeeStatusName, 'employee status').toBe('Confirmed');
-    await checkKnownBug({ ticket: 'KAN-240', summary: 'Salary Mode chosen in Edit Job Details is not saved' }, async () => {
-      expect(record.salaryModeId, 'salaryModeId (Monthly = 1)').toBe(1);
-    });
+    await checkKnownBug(
+      { ticket: 'KAN-240', summary: 'Salary Mode chosen in Edit Job Details is not saved' },
+      async () => {
+        expect(record.salaryModeId, 'salaryModeId (Monthly = 1)').toBe(1);
+      },
+    );
   });
 });

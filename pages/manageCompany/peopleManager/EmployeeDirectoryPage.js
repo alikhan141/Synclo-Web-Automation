@@ -16,7 +16,9 @@ export class EmployeeDirectoryPage extends AppPage {
 
     // Filters side panel
     this.filtersButton = page.getByRole('button', { name: 'Filters' });
-    this.filterPanel = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Filter Employees' }) });
+    this.filterPanel = page
+      .getByRole('dialog')
+      .filter({ has: page.getByRole('heading', { name: 'Filter Employees' }) });
     this.searchInput = this.filterPanel.getByRole('textbox', { name: 'Search' });
     this.applyFiltersButton = this.filterPanel.getByRole('button', { name: 'Apply Filters' });
 

@@ -21,7 +21,8 @@ export class FinanceSetupPage extends BasePage {
 
     // Banking Setup
     this.bankAccountsTitle = page.getByText('Bank Accounts', { exact: true });
-    this.addBankAccountButton = page.getByRole('button', { name: 'Add Bank Account' });
+    // Named "Add Your First Bank Account" while no accounts exist.
+    this.addBankAccountButton = page.getByRole('button', { name: /^Add (Your First )?Bank Account$/ });
     this.completeFinanceSetupButton = page.getByRole('button', { name: 'Complete Finance Setup' });
 
     // Add Bank Account dialog
@@ -86,7 +87,6 @@ export class FinanceSetupPage extends BasePage {
   #field(label) {
     return this.page.locator('div.space-y-2').filter({ has: this.page.getByText(label, { exact: false }) });
   }
-
 
   async expectFiscalYearLoaded() {
     await expect(this.fiscalYearTitle).toBeVisible({ timeout: 30_000 });

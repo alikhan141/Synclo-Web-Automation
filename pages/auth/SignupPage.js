@@ -70,10 +70,10 @@ export class SignupPage extends BasePage {
    * @returns {Promise<{ subdomain: string, origin: string }>}
    */
   async waitForCompanySubdomain() {
-    await this.page.waitForURL(
-      (url) => url.hostname.endsWith('.synclo.com') && url.hostname !== 'www.synclo.com',
-      { timeout: 120_000, waitUntil: 'commit' },
-    );
+    await this.page.waitForURL((url) => url.hostname.endsWith('.synclo.com') && url.hostname !== 'www.synclo.com', {
+      timeout: 120_000,
+      waitUntil: 'commit',
+    });
     const url = new URL(this.page.url());
     return { subdomain: url.hostname.replace(/\.synclo\.com$/, ''), origin: url.origin };
   }

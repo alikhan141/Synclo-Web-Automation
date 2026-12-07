@@ -17,8 +17,9 @@ export class PayrollSetupPage extends BasePage {
 
     // Payroll Cycle tab: two sections, each a table
     this.payrollCyclePanel = page.getByRole('tabpanel', { name: 'Payroll Cycle' });
-    this.newCycleButton = this.payrollCyclePanel.getByRole('button', { name: 'New Cycle' });
-    this.newGroupButton = this.payrollCyclePanel.getByRole('button', { name: 'New Group' });
+    // Named "Create First Cycle" / "Create First Group" while none exist.
+    this.newCycleButton = this.payrollCyclePanel.getByRole('button', { name: /^(New|Create First) Cycle$/ });
+    this.newGroupButton = this.payrollCyclePanel.getByRole('button', { name: /^(New|Create First) Group$/ });
 
     // Add Payroll Cycle dialog. Comboboxes in order: 0 Frequency, 1 Period Type,
     // then (after Monthly is chosen) 2 Cut-off day, 3 Cut-off month, 4 Disbursement day, 5 Disbursement month.
@@ -135,7 +136,9 @@ export class PayrollSetupPage extends BasePage {
       await this.componentStatusSwitch.click();
     }
     await expect(this.componentStatusSwitch).toHaveAttribute('aria-checked', String(active));
-    const saved = this.page.waitForResponse((r) => r.request().method() === 'PUT' && /salarycomponent|servicebenefit/.test(r.url()));
+    const saved = this.page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && /salarycomponent|servicebenefit/.test(r.url()),
+    );
     await this.componentSaveButton.click();
     const response = await saved;
     await expect(this.componentDialog).toBeHidden();
@@ -148,10 +151,11 @@ export class PayrollSetupPage extends BasePage {
     await expect(this.attendanceBasedRulesTab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   }
 
-
   /** @param {string} firstCell */
   row(firstCell) {
-    return this.payrollCyclePanel.getByRole('row').filter({ has: this.page.getByRole('cell', { name: firstCell, exact: true }) });
+    return this.payrollCyclePanel
+      .getByRole('row')
+      .filter({ has: this.page.getByRole('cell', { name: firstCell, exact: true }) });
   }
 
   async expectLoaded() {

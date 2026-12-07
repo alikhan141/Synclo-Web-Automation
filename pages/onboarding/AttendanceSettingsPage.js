@@ -77,7 +77,8 @@ export class AttendanceSettingsPage extends BasePage {
     // Leaves Setup: "Enable Paid Leaves" reveals Leave Types Configuration (a table)
     this.leavesSetupPanel = page.getByRole('tabpanel', { name: 'Leaves Setup' });
     this.enablePaidLeavesSwitch = this.leavesSetupPanel.getByRole('switch').first();
-    this.addLeaveTypeButton = this.leavesSetupPanel.getByRole('button', { name: 'Add Leave Type', exact: true });
+    // Named "Add Your First Leave Type" while no leave types exist.
+    this.addLeaveTypeButton = this.leavesSetupPanel.getByRole('button', { name: /^Add (Your First )?Leave Type$/ });
     this.leaveDialog = page.getByRole('dialog', { name: 'Add New Leave Type' });
     this.leaveNameInput = this.leaveDialog.getByPlaceholder('e.g., Annual Leave');
     this.leaveCodeInput = this.leaveDialog.getByPlaceholder('e.g., AL');
@@ -108,7 +109,8 @@ export class AttendanceSettingsPage extends BasePage {
   }
 
   async enablePaidLeaves() {
-    if ((await this.enablePaidLeavesSwitch.getAttribute('aria-checked')) !== 'true') await this.enablePaidLeavesSwitch.click();
+    if ((await this.enablePaidLeavesSwitch.getAttribute('aria-checked')) !== 'true')
+      await this.enablePaidLeavesSwitch.click();
     await expect(this.enablePaidLeavesSwitch).toHaveAttribute('aria-checked', 'true');
     await expect(this.addLeaveTypeButton).toBeVisible();
   }
@@ -153,7 +155,8 @@ export class AttendanceSettingsPage extends BasePage {
   }
 
   async enableBreakMapping() {
-    if ((await this.allowMapBreaksSwitch.getAttribute('aria-checked')) !== 'true') await this.allowMapBreaksSwitch.click();
+    if ((await this.allowMapBreaksSwitch.getAttribute('aria-checked')) !== 'true')
+      await this.allowMapBreaksSwitch.click();
     await expect(this.allowMapBreaksSwitch).toHaveAttribute('aria-checked', 'true');
     await expect(this.addBreakTypeButton).toBeVisible();
   }
@@ -187,7 +190,6 @@ export class AttendanceSettingsPage extends BasePage {
       .filter({ has: this.page.getByRole('button', { name: 'Edit' }) })
       .last();
   }
-
 
   /**
    * Fills and submits the Add New Shift dialog.

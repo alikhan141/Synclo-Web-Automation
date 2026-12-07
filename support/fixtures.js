@@ -9,6 +9,8 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage.js';
 import { EmployeeDirectoryPage } from '../pages/manageCompany/peopleManager/EmployeeDirectoryPage.js';
 import { EmployeeProfilePage } from '../pages/manageCompany/peopleManager/EmployeeProfilePage.js';
 import { ProfileUpdatesPage } from '../pages/manageCompany/peopleManager/ProfileUpdatesPage.js';
+import { OrganizationSetupPage } from '../pages/manageCompany/organizationSetup/OrganizationSetupPage.js';
+import { CompanySetupPage } from '../pages/manageCompany/companySetup/CompanySetupPage.js';
 
 /**
  * After-login specs import { test, expect } from here instead of @playwright/test.
@@ -23,6 +25,8 @@ import { ProfileUpdatesPage } from '../pages/manageCompany/peopleManager/Profile
  *   employeeDirectory: EmployeeDirectoryPage,
  *   employeeProfile: EmployeeProfilePage,
  *   profileUpdates: ProfileUpdatesPage,
+ *   organizationSetup: OrganizationSetupPage,
+ *   companySetup: CompanySetupPage,
  *   api: SyncloApi,
  * }} Fixtures
  */
@@ -57,10 +61,18 @@ export const test = base.extend({
   profileUpdates: async ({ page, account }, use) => {
     await use(new ProfileUpdatesPage(page, account.fullName));
   },
+  organizationSetup: async ({ page, account }, use) => {
+    await use(new OrganizationSetupPage(page, account.fullName));
+  },
+  companySetup: async ({ page, account }, use) => {
+    await use(new CompanySetupPage(page, account.fullName));
+  },
   // Backend calls for fast data setup; logged in with the session saved by auth.setup.js.
   api: async ({ account }, use) => {
     const api = await SyncloApi.fromStorageState(AUTH_FILE, account.url);
     await use(api);
+    // Runs even when the test fails: remove the employees the test created.
+    await api.cleanup();
     await api.dispose();
   },
 });

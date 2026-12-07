@@ -18,10 +18,10 @@ function afterLoginBaseURL() {
 // Chromium settings shared by all projects.
 const browser = process.env.HEADLESS
   ? { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
-  // Headed: size the page to the real maximized window. A fixed viewport is
-  // larger than the screen under Windows display scaling, which pushes the
-  // sticky "Save & Continue" bar below the visible window.
-  : {
+  : // Headed: size the page to the real maximized window. A fixed viewport is
+    // larger than the screen under Windows display scaling, which pushes the
+    // sticky "Save & Continue" bar below the visible window.
+    {
       ...devices['Desktop Chrome'],
       viewport: null,
       deviceScaleFactor: undefined,

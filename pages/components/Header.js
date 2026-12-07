@@ -8,7 +8,8 @@ export class Header {
    */
   constructor(page, userName) {
     // Innermost block holding both the search box and the user menu.
-    this.root = page.locator('main div')
+    this.root = page
+      .locator('main div')
       .filter({ has: page.getByPlaceholder('Search Employee...') })
       .filter({ has: page.getByRole('button', { name: userName }) })
       .last();

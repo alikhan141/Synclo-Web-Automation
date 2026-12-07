@@ -30,6 +30,8 @@ export class SyncloApi {
   constructor(request, token) {
     this.request = request;
     this.headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+    /** Employees created through this client, removed by cleanup(). @type {number[]} */
+    this.createdEmployeeIds = [];
   }
 
   /**
@@ -66,7 +68,9 @@ export class SyncloApi {
       });
       const login = await response.json().catch(() => ({}));
       if (!response.ok() || !login.token) {
-        throw new Error(`API login failed for ${account.username} on ${origin}: ${response.status()} ${login.message ?? ''}`);
+        throw new Error(
+          `API login failed for ${account.username} on ${origin}: ${response.status()} ${login.message ?? ''}`,
+        );
       }
       const company = (await new SyncloApi(request, login.token).company()) ?? {};
       /** @type {Record<string, unknown>} */
@@ -88,10 +92,15 @@ export class SyncloApi {
       };
       return {
         cookies: [],
-        origins: [{
-          origin,
-          localStorage: Object.entries(values).map(([name, value]) => ({ name, value: typeof value === 'string' ? value : JSON.stringify(value) })),
-        }],
+        origins: [
+          {
+            origin,
+            localStorage: Object.entries(values).map(([name, value]) => ({
+              name,
+              value: typeof value === 'string' ? value : JSON.stringify(value),
+            })),
+          },
+        ],
       };
     } finally {
       await request.dispose();
@@ -116,7 +125,11 @@ export class SyncloApi {
     const text = await response.text();
     /** @type {any} */
     let json;
-    try { json = JSON.parse(text); } catch { json = undefined; }
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = undefined;
+    }
     if (!response.ok() || json?.success === false) {
       throw new Error(`${method.toUpperCase()} ${path} failed: ${response.status()} ${text.slice(0, 500)}`);
     }
@@ -124,7 +137,9 @@ export class SyncloApi {
   }
 
   /** @param {string} path */
-  get(path) { return this.call('get', path); }
+  get(path) {
+    return this.call('get', path);
+  }
 
   // ---- company setup lookups --------------------------------------------------
 
@@ -133,10 +148,47 @@ export class SyncloApi {
     const data = await this.get('company-onboarding/company');
     return Array.isArray(data) ? data[0] : data;
   }
-  departments() { return this.get('company-onboarding/department?pageSize=1000'); }
-  shifts() { return this.get('company-onboarding/shift?pageSize=1000'); }
-  payrollGroups() { return this.get('company-onboarding/payrollgroup?pageSize=1000'); }
-  serviceBenefits() { return this.get('payroll/servicebenefit?pageNumber=1&pageSize=100'); }
+  departments() {
+    return this.get('company-onboarding/department?pageSize=1000');
+  }
+  designations() {
+    return this.get('company-onboarding/designation?pageSize=1000');
+  }
+  grades() {
+    return this.get('company-onboarding/grade');
+  }
+  /** @returns {Promise<boolean>} */
+  isJobRoleEnabled() {
+    return this.get('company-onboarding/JobRoleConfiguration/is-job-role-enabled');
+  }
+  themes() {
+    return this.get('company-onboarding/theme');
+  }
+  async storageUsage() {
+    return (await this.get('core/storageusage?pageNumber=1&pageSize=50'))[0];
+  }
+
+  /**
+   * One record of a core lookup list by id, e.g. lookup('country', 5).
+   * @param {'country' | 'stateprovince' | 'city' | 'currency' | 'timezone'} list
+   * @param {number} id
+   */
+  async lookup(list, id) {
+    /** @type {any[]} */
+    const items = await this.get(`core/${list}?pageNumber=1&pageSize=1000`);
+    const found = items.find((item) => item.id === id);
+    if (!found) throw new Error(`core/${list} has no id ${id}`);
+    return found;
+  }
+  shifts() {
+    return this.get('company-onboarding/shift?pageSize=1000');
+  }
+  payrollGroups() {
+    return this.get('company-onboarding/payrollgroup?pageSize=1000');
+  }
+  serviceBenefits() {
+    return this.get('payroll/servicebenefit?pageNumber=1&pageSize=100');
+  }
 
   /** @param {number} departmentId */
   designationsByDepartment(departmentId) {
@@ -146,7 +198,9 @@ export class SyncloApi {
   // ---- employees --------------------------------------------------------------
 
   /** @returns {Promise<Employee[]>} */
-  employees() { return this.get('employee-management/employee?pageNumber=1&pageSize=1000'); }
+  employees() {
+    return this.get('employee-management/employee?pageNumber=1&pageSize=1000');
+  }
 
   /**
    * One employee from the list endpoint (has inviteLink and statuses).
@@ -169,7 +223,11 @@ export class SyncloApi {
     for (const department of await this.departments()) {
       const [designation] = await this.designationsByDepartment(department.id);
       if (designation) {
-        return { department: department.name.trim(), designation: designation.designationName.trim(), payrollGroup: payrollGroup.name.trim() };
+        return {
+          department: department.name.trim(),
+          designation: designation.designationName.trim(),
+          payrollGroup: payrollGroup.name.trim(),
+        };
       }
     }
     throw new Error('No department in this company has a designation.');
@@ -180,7 +238,9 @@ export class SyncloApi {
    * @param {string} encryptedId the `id` query value of /ViewEditEmployeeProfile
    * @returns {Promise<Employee>}
    */
-  employee(encryptedId) { return this.get(`employee-management/employee/${encryptedId}`); }
+  employee(encryptedId) {
+    return this.get(`employee-management/employee/${encryptedId}`);
+  }
 
   /**
    * Creates an employee the same way Add New Employee › Quick Add does, and sends
@@ -200,12 +260,18 @@ export class SyncloApi {
 
     const department = byName(await this.departments(), employee.department, 'department');
     const designation = byName(
-      (await this.designationsByDepartment(department.id)).map((/** @type {any} */ d) => ({ id: d.designationId, name: d.designationName })),
-      employee.designation, `designation in "${employee.department}"`);
+      (await this.designationsByDepartment(department.id)).map((/** @type {any} */ d) => ({
+        id: d.designationId,
+        name: d.designationName,
+      })),
+      employee.designation,
+      `designation in "${employee.department}"`,
+    );
     const payrollGroup = byName(await this.payrollGroups(), employee.payrollGroup, 'payroll group');
     const shift = byName(await this.shifts(), employee.shift ?? 'Morning', 'shift');
 
-    return this.call('post', 'employee-management/employee', {
+    /** @type {Employee} */
+    const created = await this.call('post', 'employee-management/employee', {
       firstName: employee.firstName,
       lastName: employee.lastName,
       email: employee.email ?? `${username}@yopmail.com`,
@@ -232,6 +298,33 @@ export class SyncloApi {
       benefitLayerIds: [],
       allowanceLayerIds: [],
     });
+    this.createdEmployeeIds.push(created.employeeId);
+    return created;
+  }
+
+  /**
+   * Permanently deletes an employee, like the directory's bulk "Delete Employees" action.
+   * @param {number} employeeId
+   */
+  deleteEmployee(employeeId) {
+    return this.call('delete', `employee-management/Employee/${employeeId}`);
+  }
+
+  /**
+   * Deletes every employee this client created. The `api` fixture calls it after each test,
+   * so test runs don't pile up employees. Set KEEP_TEST_DATA=1 to keep them for debugging.
+   */
+  async cleanup() {
+    if (process.env.KEEP_TEST_DATA) {
+      if (this.createdEmployeeIds.length)
+        console.log(`KEEP_TEST_DATA: kept employees ${this.createdEmployeeIds.join(', ')}`);
+      return;
+    }
+    for (const id of this.createdEmployeeIds.splice(0)) {
+      await this.deleteEmployee(id).catch((error) =>
+        console.warn(`Couldn't delete test employee ${id}: ${error.message}`),
+      );
+    }
   }
 }
 

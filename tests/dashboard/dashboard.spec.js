@@ -30,9 +30,12 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
     for (const item of profile.myWork) {
       await expect(dashboard.sidebar.item('My Work', item), item).toBeVisible();
     }
-    await checkKnownBug({ ticket: 'KAN-238', summary: 'Sidebar lists "Payroll Management" twice under My Work' }, async () => {
-      await expect(dashboard.sidebar.items('My Work', 'Payroll Management')).toHaveCount(1, { timeout: 5_000 });
-    });
+    await checkKnownBug(
+      { ticket: 'KAN-238', summary: 'Sidebar lists "Payroll Management" twice under My Work' },
+      async () => {
+        await expect(dashboard.sidebar.items('My Work', 'Payroll Management')).toHaveCount(1, { timeout: 5_000 });
+      },
+    );
     if (!profile.hasApprovals) {
       await expect(dashboard.sidebar.item('My Work', 'Approvals'), 'Approvals not shown').toHaveCount(0);
     }
@@ -59,7 +62,9 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
   await test.step('Details', async () => {
     await expect(dashboard.detailValue('Office Location')).toHaveText(/\S/);
     // Shows the shift only after the user clocks in for the day; N/A before that (tests don't clock in).
-    await expect(dashboard.detailValue('Shift Timing')).toHaveText(/^(N\/A|\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM))$/);
+    await expect(dashboard.detailValue('Shift Timing')).toHaveText(
+      /^(N\/A|\d{2}:\d{2} (AM|PM) - \d{2}:\d{2} (AM|PM))$/,
+    );
     await expect(dashboard.detailValue('Reporting Authority')).toHaveText(/\S/);
   });
 
@@ -71,7 +76,10 @@ test('dashboard shows header, sidebar, profile and widgets', async ({ dashboard,
     await expect(dashboard.noticeSlideTitle).toHaveText(/\S/);
 
     const today = new Date().toLocaleDateString('en-US', {
-      weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
     });
     await expect(dashboard.todayHeading).toBeVisible();
     await expect(dashboard.todayCard).toContainText(today);

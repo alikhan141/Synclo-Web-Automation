@@ -48,7 +48,6 @@ export class OnboardingPage extends BasePage {
       .filter({ has: this.page.locator('label', { hasText: new RegExp(`^${label}`) }) });
   }
 
-
   async waitForLoaded() {
     await this.page.waitForURL(/\/onboardingwizard/, { timeout: 60_000 });
     // App chunks intermittently fail to load ("Couldn't load this page"); reload until the wizard shows.
@@ -81,7 +80,7 @@ export class OnboardingPage extends BasePage {
   /**
    * Fills the Company Information card. Text fields go first, then the
    * dropdowns, so no select popup is open while other fields are typed into.
-   * @param {{ streetAddress: string, zipCode: string, state: string, city: string }} info
+   * @param {{ streetAddress: string, zipCode: string, state: string, city: string, currency: string, timeZone: string }} info
    */
   async fillCompanyInformation(info) {
     await this.streetAddressInput.fill(info.streetAddress);
@@ -89,6 +88,9 @@ export class OnboardingPage extends BasePage {
     await this.choose(this.stateSelect, info.state);
     await expect(this.citySelect).toBeEnabled();
     await this.choose(this.citySelect, info.city);
+    // System Preferences: no longer prefilled from the country (currency empty, time zone US Eastern).
+    await this.choose(this.currencySelect, info.currency);
+    await this.choose(this.timeZoneSelect, info.timeZone);
   }
 
   async saveAndContinue() {

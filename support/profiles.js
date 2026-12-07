@@ -21,8 +21,16 @@ export const PROFILES = {
     name: 'newly onboarded company admin',
     myWork: ['Payroll Management', 'HireHub', 'Resolve', 'ProjectHub', 'Finance Management'],
     myEmployment: ['My Attendance', 'Performance & Conduct', 'Forms & Documents'],
-    manageMyTeam: ['Team Dashboard', 'My Team Members', 'Team Attendance', 'Performance & Conduct',
-      'Team Offboarding', 'Team Recruitments', 'Team Learning', 'Team Tickets'],
+    manageMyTeam: [
+      'Team Dashboard',
+      'My Team Members',
+      'Team Attendance',
+      'Performance & Conduct',
+      'Team Offboarding',
+      'Team Recruitments',
+      'Team Learning',
+      'Team Tickets',
+    ],
     hasApprovals: false,
     hasPeopleManager: false,
   },
@@ -43,7 +51,8 @@ export const PROFILES = {
  * @returns {AccountProfile}
  */
 export function profileFor(account) {
-  const key = process.env.PROFILE ?? (new URL(account.url).hostname.startsWith('devstaging.') ? 'devstaging' : 'onboarded');
+  const key =
+    process.env.PROFILE ?? (new URL(account.url).hostname.startsWith('devstaging.') ? 'devstaging' : 'onboarded');
   const profile = PROFILES[/** @type {'onboarded' | 'devstaging'} */ (key)];
   if (!profile) throw new Error(`Unknown PROFILE "${key}". Use one of: ${Object.keys(PROFILES).join(', ')}`);
   return profile;
