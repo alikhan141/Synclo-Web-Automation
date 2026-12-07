@@ -1,0 +1,74 @@
+name: Tests
+
+on:
+  # Nightly at 02:00 Pakistan time (21:00 UTC).
+  schedule:
+    - cron: '0 21 * * *'
+  # "Run workflow" button on the Actions tab.
+  workflow_dispatch:
+  # Lint and format checks on every push / pull request.
+  push:
+    branches: [QA-Development, main]
+  pull_request:
+    branches: [QA-Development, main]
+
+concurrency:
+  # One test run at a time: every run uses the same company account.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+
+  after-login:
+    name: After-login tests
+    # Only nightly and on the manual button, not on every push.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: true
+      HEADLESS: 1
+      # No latest-company.json on the runner: log in with the account from the repo secrets.
+      ACCOUNT: env
+      SYNCLO_URL: ${{ secrets.SYNCLO_URL }}
+      SYNCLO_USERNAME: ${{ secrets.SYNCLO_USERNAME }}
+      SYNCLO_PASSWORD: ${{ secrets.SYNCLO_PASSWORD }}
+      SYNCLO_FULL_NAME: ${{ secrets.SYNCLO_FULL_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run after-login tests
+        run: npx playwright test --project=app
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+      - name: Upload traces, screenshots and videos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 14

@@ -35,6 +35,15 @@ The browser is visible by default. Set `HEADLESS=1` to run headless, for example
 
 Don't sign up again. Continue the same company from the failed step with `COMPANY_URL`, `COMPANY_EMAIL`, `COMPANY_PASSWORD`, `COMPANY_FULL_NAME` and `START_STEP` (one of the step names in `STEPS` in the spec). The values are in the run's `company-url` and `company-data` attachments.
 
+## GitHub Actions
+
+`.github/workflows/tests.yml`:
+
+- **Lint and format** on every push and pull request to `QA-Development` and `main`.
+- **After-login tests** nightly (02:00 PKT) and on the **Run workflow** button (Actions tab), headless, with the account from the repository secrets `SYNCLO_URL`, `SYNCLO_USERNAME`, `SYNCLO_PASSWORD`, `SYNCLO_FULL_NAME` (Settings → Secrets and variables → Actions).
+- The HTML report is attached to each run as the `playwright-report` artifact (traces in `test-results` when something fails).
+- Onboarding isn't run on CI: every run signs up a company.
+
 ## Project layout
 
 ```
