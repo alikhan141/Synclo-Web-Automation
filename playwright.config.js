@@ -34,13 +34,32 @@ const browser = process.env.HEADLESS
 // After-login projects (company subdomains): QUIC must stay ON. With QUIC disabled,
 // full Chromium falls back to TCP and some company sites (e.g. devstaging.synclo.com) reset every TCP connection
 // (net::ERR_CONNECTION_RESET) and only load over HTTP/3. Onboarding keeps --disable-quic.
-const appBrowser = {
+const chromiumApp = {
   ...browser,
   launchOptions: {
     slowMo: process.env.HEADLESS ? 0 : 150,
     args: ['--disable-http2', ...(process.env.HEADLESS ? [] : ['--start-maximized'])],
   },
 };
+
+// BROWSER=firefox|webkit runs the after-login projects in that browser (default chromium).
+// Onboarding always uses Chromium: every run signs up a company.
+const otherBrowsers = {
+  firefox: devices['Desktop Firefox'],
+  webkit: devices['Desktop Safari'],
+};
+const appBrowserName = process.env.BROWSER ?? 'chromium';
+if (appBrowserName !== 'chromium' && !(appBrowserName in otherBrowsers)) {
+  throw new Error(`BROWSER must be chromium, firefox or webkit, not "${appBrowserName}".`);
+}
+const appBrowser =
+  appBrowserName === 'chromium'
+    ? chromiumApp
+    : {
+        ...otherBrowsers[/** @type {'firefox' | 'webkit'} */ (appBrowserName)],
+        viewport: { width: 1440, height: 900 },
+        launchOptions: { slowMo: process.env.HEADLESS ? 0 : 150 },
+      };
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -72,7 +91,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
-  // Chromium only: running other browsers would create one extra company per browser per run.
+  // Onboarding is Chromium only: other browsers would create one extra company per browser per run.
   projects: [
     // Onboarding: signs up a new company each run, no saved session.
     {

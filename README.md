@@ -23,7 +23,7 @@ Requires Node.js 20 or newer.
 
 One file: `npx playwright test <file> --project=app --reporter=line` (use `--project=chromium` for onboarding).
 
-The browser is visible by default. Set `HEADLESS=1` to run headless, for example on CI.
+The browser is visible by default. Set `HEADLESS=1` to run headless, for example on CI. `BROWSER=firefox` or `BROWSER=webkit` runs the after-login tests in that browser (onboarding always uses Chromium).
 
 ### Which company the tests use
 
@@ -40,8 +40,8 @@ Don't sign up again. Continue the same company from the failed step with `COMPAN
 `.github/workflows/tests.yml`:
 
 - **Lint and format** on every push and pull request to `QA-Development` and `main`.
-- **After-login tests** nightly (02:00 PKT) and on the **Run workflow** button (Actions tab), headless, with the account from the repository secrets `SYNCLO_URL`, `SYNCLO_USERNAME`, `SYNCLO_PASSWORD`, `SYNCLO_FULL_NAME` (Settings → Secrets and variables → Actions).
-- The HTML report is attached to each run as the `playwright-report` artifact (traces in `test-results` when something fails).
+- **After-login tests** nightly (02:00 PKT) and on the **Run workflow** button (Actions tab), headless, with the account from the repository secrets `SYNCLO_URL`, `SYNCLO_USERNAME`, `SYNCLO_PASSWORD`, `SYNCLO_FULL_NAME` (Settings → Secrets and variables → Actions). The button lets you pick Chromium, Firefox or WebKit; nightly runs use Chromium.
+- The HTML report is attached to each run as the `playwright-report-<browser>` artifact (traces in `test-results-<browser>` when something fails).
 - Onboarding isn't run on CI: every run signs up a company.
 
 ## Project layout

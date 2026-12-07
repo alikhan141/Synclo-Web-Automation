@@ -6,6 +6,16 @@ on:
     - cron: '0 21 * * *'
   # "Run workflow" button on the Actions tab.
   workflow_dispatch:
+    inputs:
+      browser:
+        type: choice
+        description: Which browser to test
+        required: true
+        default: chromium
+        options:
+          - chromium
+          - firefox
+          - webkit
   # Lint and format checks on every push / pull request.
   push:
     branches: [QA-Development, main]
@@ -43,6 +53,8 @@ jobs:
       HEADLESS: 1
       # No latest-company.json on the runner: log in with the account from the repo secrets.
       ACCOUNT: env
+      # Chosen on the Run workflow button; nightly runs use Chromium.
+      BROWSER: ${{ inputs.browser || 'chromium' }}
       SYNCLO_URL: ${{ secrets.SYNCLO_URL }}
       SYNCLO_USERNAME: ${{ secrets.SYNCLO_USERNAME }}
       SYNCLO_PASSWORD: ${{ secrets.SYNCLO_PASSWORD }}
@@ -54,21 +66,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install ${{ env.BROWSER }}
+        run: npx playwright install --with-deps ${{ env.BROWSER }}
       - name: Run after-login tests
         run: npx playwright test --project=app
       - name: Upload HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ env.BROWSER }}
           path: playwright-report/
           retention-days: 14
       - name: Upload traces, screenshots and videos
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ env.BROWSER }}
           path: test-results/
           retention-days: 14
