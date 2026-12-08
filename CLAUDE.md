@@ -16,8 +16,8 @@
 
 ## Branches
 
-- `QA-Development` is the owner's working branch; `main` is release. `QA-Colleague` is the colleague's branch.
-- Check `git branch --show-current` before committing. On `QA-Colleague`, commit and push only to `QA-Colleague`; never push, merge or force-push to `QA-Development` or `main` from it. Changes reach `QA-Development` through a pull request the owner reviews.
+- `QA-Development` is the owner's working branch; `main` is release. `QA-Sherry` is the colleague's branch.
+- Check `git branch --show-current` before committing. On `QA-Sherry`, commit and push only to `QA-Sherry`; never push, merge or force-push to `QA-Development` or `main` from it. Changes reach `QA-Development` through a pull request the owner reviews.
 - Branch protection on both: pull request with 1 approval and a passing "Lint and format" check; no force-push or deletion. Only the admin can push directly.
 
 ## Onboarding tests

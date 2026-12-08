@@ -50,7 +50,7 @@ Don't sign up again. Continue the same company from the failed step with `COMPAN
 | ---------------- | ------------- | -------------------------------------------------- |
 | `main`           | Project owner | Release branch. Changes only through pull requests |
 | `QA-Development` | Project owner | Main working branch                                |
-| `QA-Colleague`   | Colleague     | Your working branch: commit and push only here     |
+| `QA-Sherry`      | Colleague     | Your working branch: commit and push only here     |
 
 - Don't push to `QA-Development` or `main` unless you own the project. Open a pull request from your branch into `QA-Development`; the owner reviews and merges it.
 - Before opening a pull request, bring your branch up to date: `git pull origin QA-Development`, then run the related tests, `npm run lint` and `npm run format`.
