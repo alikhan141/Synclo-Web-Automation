@@ -183,6 +183,44 @@ export class SyncloApi {
   shifts() {
     return this.get('company-onboarding/shift?pageSize=1000');
   }
+
+  // ---- attendance configuration ---------------------------------------------
+
+  /** Attendance System settings: trackingMethodId, geo-fence, IP restriction, face verification. */
+  attendanceConfig() {
+    return this.get('company-onboarding/attendanceconfig');
+  }
+  /** @returns {Promise<{ trackingMethodId: number, label: string, description: string }[]>} */
+  trackingMethods() {
+    return this.get('Configuration/get-all-attendance-tracking-method');
+  }
+  shiftTypes() {
+    return this.get('company-onboarding/shifttype');
+  }
+  /** Break Setup switches and system-generated break thresholds. */
+  breakConfig() {
+    return this.get('company-onboarding/breakconfig');
+  }
+  breakCategories() {
+    return this.get('company-onboarding/breakcategory?pageSize=1000');
+  }
+  /** The newest Attendance Rules record (each save adds one; the page shows the latest). */
+  async attendanceRules() {
+    return newest(await this.get('configuration/attendancerulesconfiguration?pageNumber=1&pageSize=1000'));
+  }
+  /** The newest Leaves Setup record (paidLeavesEnabled). */
+  async leaveConfiguration() {
+    return newest(await this.get('attendance/leaveconfiguration?pageNumber=1&pageSize=1000'));
+  }
+  leaveTypes() {
+    return this.get('attendance/leavetype?pageNumber=1&pageSize=1000');
+  }
+  accrualMethods() {
+    return this.get('attendance/accrualmethod?pageNumber=1');
+  }
+  holidays() {
+    return this.get('attendance/Holiday/get-all-holiday?PageNumber=1&PageSize=1000&sortOrder=1');
+  }
   payrollGroups() {
     return this.get('company-onboarding/payrollgroup?pageSize=1000');
   }
@@ -326,6 +364,17 @@ export class SyncloApi {
       );
     }
   }
+}
+
+/**
+ * The record with the highest id (settings endpoints keep one row per save).
+ * @template {{ id: number }} T
+ * @param {T[]} list
+ * @returns {T}
+ */
+function newest(list) {
+  if (!list?.length) throw new Error('Expected at least one saved settings record, got none.');
+  return list.reduce((a, b) => (b.id > a.id ? b : a));
 }
 
 /**

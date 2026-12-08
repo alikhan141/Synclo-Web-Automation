@@ -11,6 +11,7 @@ import { EmployeeProfilePage } from '../pages/manageCompany/peopleManager/Employ
 import { ProfileUpdatesPage } from '../pages/manageCompany/peopleManager/ProfileUpdatesPage.js';
 import { OrganizationSetupPage } from '../pages/manageCompany/organizationSetup/OrganizationSetupPage.js';
 import { CompanySetupPage } from '../pages/manageCompany/companySetup/CompanySetupPage.js';
+import { AttendanceConfigurationPage } from '../pages/manageCompany/attendance/AttendanceConfigurationPage.js';
 
 /**
  * After-login specs import { test, expect } from here instead of @playwright/test.
@@ -27,6 +28,7 @@ import { CompanySetupPage } from '../pages/manageCompany/companySetup/CompanySet
  *   profileUpdates: ProfileUpdatesPage,
  *   organizationSetup: OrganizationSetupPage,
  *   companySetup: CompanySetupPage,
+ *   attendanceConfiguration: AttendanceConfigurationPage,
  *   api: SyncloApi,
  * }} Fixtures
  */
@@ -66,6 +68,9 @@ export const test = base.extend({
   },
   companySetup: async ({ page, account }, use) => {
     await use(new CompanySetupPage(page, account.fullName));
+  },
+  attendanceConfiguration: async ({ page, account }, use) => {
+    await use(new AttendanceConfigurationPage(page, account.fullName));
   },
   // Backend calls for fast data setup; logged in with the session saved by auth.setup.js.
   api: async ({ account }, use) => {
