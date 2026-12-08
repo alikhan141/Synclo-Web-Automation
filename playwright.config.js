@@ -1,19 +1,27 @@
 // @ts-check
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { resolveAccount, AUTH_FILE } from './support/account.js';
 
 // After-login credentials live in a local, gitignored .env (see .env.example).
 if (existsSync('.env')) process.loadEnvFile('.env');
 
-export const AUTH_FILE = 'playwright/.auth/qa.json';
+/** Company the after-login projects use: latest onboarded, else .env (ACCOUNT=latest|env). */
+function afterLoginBaseURL() {
+  try {
+    return resolveAccount().url;
+  } catch {
+    return undefined; // setup reports the missing account with a clear message
+  }
+}
 
 // Chromium settings shared by all projects.
 const browser = process.env.HEADLESS
   ? { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
-  // Headed: size the page to the real maximized window. A fixed viewport is
-  // larger than the screen under Windows display scaling, which pushes the
-  // sticky "Save & Continue" bar below the visible window.
-  : {
+  : // Headed: size the page to the real maximized window. A fixed viewport is
+    // larger than the screen under Windows display scaling, which pushes the
+    // sticky "Save & Continue" bar below the visible window.
+    {
       ...devices['Desktop Chrome'],
       viewport: null,
       deviceScaleFactor: undefined,
@@ -23,16 +31,35 @@ const browser = process.env.HEADLESS
       },
     };
 
-// After-login projects (devstaging company): QUIC must stay ON. With QUIC disabled,
-// full Chromium falls back to TCP and devstaging.synclo.com resets every TCP connection
-// (net::ERR_CONNECTION_RESET); it only loads over HTTP/3. Onboarding keeps --disable-quic.
-const appBrowser = {
+// After-login projects (company subdomains): QUIC must stay ON. With QUIC disabled,
+// full Chromium falls back to TCP and some company sites (e.g. devstaging.synclo.com) reset every TCP connection
+// (net::ERR_CONNECTION_RESET) and only load over HTTP/3. Onboarding keeps --disable-quic.
+const chromiumApp = {
   ...browser,
   launchOptions: {
     slowMo: process.env.HEADLESS ? 0 : 150,
     args: ['--disable-http2', ...(process.env.HEADLESS ? [] : ['--start-maximized'])],
   },
 };
+
+// BROWSER=firefox|webkit runs the after-login projects in that browser (default chromium).
+// Onboarding always uses Chromium: every run signs up a company.
+const otherBrowsers = {
+  firefox: devices['Desktop Firefox'],
+  webkit: devices['Desktop Safari'],
+};
+const appBrowserName = process.env.BROWSER ?? 'chromium';
+if (appBrowserName !== 'chromium' && !(appBrowserName in otherBrowsers)) {
+  throw new Error(`BROWSER must be chromium, firefox or webkit, not "${appBrowserName}".`);
+}
+const appBrowser =
+  appBrowserName === 'chromium'
+    ? chromiumApp
+    : {
+        ...otherBrowsers[/** @type {'firefox' | 'webkit'} */ (appBrowserName)],
+        viewport: { width: 1440, height: 900 },
+        launchOptions: { slowMo: process.env.HEADLESS ? 0 : 150 },
+      };
 
 /**
  * @see https://playwright.dev/docs/test-configuration
@@ -64,7 +91,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
-  // Chromium only: running other browsers would create one extra company per browser per run.
+  // Onboarding is Chromium only: other browsers would create one extra company per browser per run.
   projects: [
     // Onboarding: signs up a new company each run, no saved session.
     {
@@ -72,7 +99,7 @@ export default defineConfig({
       testMatch: /companyOnboarding\.spec\.js/,
       use: browser,
     },
-    // After-login: log in once to the QA account and save the session.
+    // After-login: log in once (latest onboarded company, or .env) and save the session.
     {
       name: 'setup',
       testMatch: /\.setup\.js/,
@@ -87,7 +114,7 @@ export default defineConfig({
       timeout: 90_000,
       use: {
         ...appBrowser,
-        baseURL: process.env.SYNCLO_URL,
+        baseURL: afterLoginBaseURL(),
         storageState: AUTH_FILE,
       },
     },

@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  # Nightly at 02:00 Pakistan time (21:00 UTC).
+  schedule:
+    - cron: '0 21 * * *'
+  # "Run workflow" button on the Actions tab.
+  workflow_dispatch:
+    inputs:
+      browser:
+        type: choice
+        description: Which browser to test
+        required: true
+        default: chromium
+        options:
+          - chromium
+          - firefox
+          - webkit
+  # Lint and format checks on every push / pull request.
+  push:
+    branches: [QA-Development, main]
+  pull_request:
+    branches: [QA-Development, main]
+
+concurrency:
+  # One test run at a time: every run uses the same company account.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+
+  after-login:
+    name: After-login tests
+    # Gate: the UI tests start only after lint and format pass.
+    needs: lint
+    # Only nightly and on the manual button, not on every push.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: true
+      HEADLESS: 1
+      # No latest-company.json on the runner: log in with the account from the repo secrets.
+      ACCOUNT: env
+      # Chosen on the Run workflow button; nightly runs use Chromium.
+      BROWSER: ${{ inputs.browser || 'chromium' }}
+      SYNCLO_URL: ${{ secrets.SYNCLO_URL }}
+      SYNCLO_USERNAME: ${{ secrets.SYNCLO_USERNAME }}
+      SYNCLO_PASSWORD: ${{ secrets.SYNCLO_PASSWORD }}
+      SYNCLO_FULL_NAME: ${{ secrets.SYNCLO_FULL_NAME }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install ${{ env.BROWSER }}
+        run: npx playwright install --with-deps ${{ env.BROWSER }}
+      - name: Run after-login tests
+        run: npx playwright test --project=app
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ env.BROWSER }}
+          path: playwright-report/
+          retention-days: 14
+      - name: Upload traces, screenshots and videos
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ env.BROWSER }}
+          path: test-results/
+          retention-days: 14
