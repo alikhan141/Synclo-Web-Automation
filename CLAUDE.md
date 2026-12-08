@@ -14,6 +14,12 @@
 - Use a unique company name and email each run (timestamp). The phone number must be unique too.
 - Keep `--disable-http2` in playwright.config.js: synclo.com intermittently fails with ERR_HTTP2_PROTOCOL_ERROR.
 
+## Branches
+
+- `QA-Development` is the owner's working branch; `main` is release. `QA-Colleague` is the colleague's branch.
+- Check `git branch --show-current` before committing. On `QA-Colleague`, commit and push only to `QA-Colleague`; never push, merge or force-push to `QA-Development` or `main` from it. Changes reach `QA-Development` through a pull request the owner reviews.
+- Branch protection on both: pull request with 1 approval and a passing "Lint and format" check; no force-push or deletion. Only the admin can push directly.
+
 ## Onboarding tests
 
 - All onboarding steps live in one test in tests/onboarding/companyOnboarding.spec.js. Never create a separate spec file per step or card: each stage needs the previous one completed on the same company, and every signup creates a new company.

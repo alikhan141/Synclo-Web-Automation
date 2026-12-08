@@ -44,6 +44,21 @@ Don't sign up again. Continue the same company from the failed step with `COMPAN
 - The HTML report is attached to each run as the `playwright-report-<browser>` artifact (traces in `test-results-<browser>` when something fails).
 - Onboarding isn't run on CI: every run signs up a company.
 
+## Branches and pull requests
+
+| Branch           | Who           | Rule                                               |
+| ---------------- | ------------- | -------------------------------------------------- |
+| `main`           | Project owner | Release branch. Changes only through pull requests |
+| `QA-Development` | Project owner | Main working branch                                |
+| `QA-Colleague`   | Colleague     | Your working branch: commit and push only here     |
+
+- Don't push to `QA-Development` or `main` unless you own the project. Open a pull request from your branch into `QA-Development`; the owner reviews and merges it.
+- Before opening a pull request, bring your branch up to date: `git pull origin QA-Development`, then run the related tests, `npm run lint` and `npm run format`.
+- Use your own test company (run `npm run test:onboarding` once) or a login the owner gives you, so test runs don't collide with the nightly CI run.
+- Never force-push or delete a shared branch.
+
+GitHub enforces this on `QA-Development` and `main`: changes need a pull request with 1 approval and a passing **Lint and format** check; force-pushes and deletion are blocked. Only the repository admin can push directly.
+
 ## Project layout
 
 ```
