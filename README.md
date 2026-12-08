@@ -40,7 +40,7 @@ Don't sign up again. Continue the same company from the failed step with `COMPAN
 `.github/workflows/tests.yml`:
 
 - **Lint and format** on every push and pull request to `QA-Development` and `main`.
-- **After-login tests** nightly (02:00 PKT) and on the **Run workflow** button (Actions tab), headless, with the account from the repository secrets `SYNCLO_URL`, `SYNCLO_USERNAME`, `SYNCLO_PASSWORD`, `SYNCLO_FULL_NAME` (Settings → Secrets and variables → Actions). The button lets you pick Chromium, Firefox or WebKit; nightly runs use Chromium.
+- **After-login tests** (start only after lint and format pass) nightly (02:00 PKT) and on the **Run workflow** button (Actions tab), headless, with the account from the repository secrets `SYNCLO_URL`, `SYNCLO_USERNAME`, `SYNCLO_PASSWORD`, `SYNCLO_FULL_NAME` (Settings → Secrets and variables → Actions). The button lets you pick Chromium, Firefox or WebKit; nightly runs use Chromium.
 - The HTML report is attached to each run as the `playwright-report-<browser>` artifact (traces in `test-results-<browser>` when something fails).
 - Onboarding isn't run on CI: every run signs up a company.
 

@@ -44,6 +44,8 @@ jobs:
 
   after-login:
     name: After-login tests
+    # Gate: the UI tests start only after lint and format pass.
+    needs: lint
     # Only nightly and on the manual button, not on every push.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
