@@ -55,10 +55,8 @@ test('attendance configuration shows the saved tracking method, shifts, breaks, 
     await expect(att.trackingMethodTitle).toBeVisible();
     await expect(att.defaultMethodNote).toBeVisible();
 
-    await checkKnownBug(
-      { ticket: null, summary: 'Onboarding saves no attendance tracking method (get-attendance-tracking-method 500)' },
-      async () => expect(config.trackingMethodId, 'attendanceconfig.trackingMethodId').not.toBeNull(),
-    );
+    // Without a saved method the header has no Check-In (onboarding must press Confirm Selection).
+    expect(config.trackingMethodId, 'attendanceconfig.trackingMethodId (tracking method saved)').not.toBeNull();
     for (const method of methods) {
       const card = att.methodCard(method.label);
       await expect(card, method.label).toBeVisible();

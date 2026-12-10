@@ -70,6 +70,19 @@ export class AttendanceConfigurationPage extends AppPage {
     this.breakEndInput = this.shiftDialog.getByPlaceholder('Auto-calculated');
     this.submitShiftButton = this.shiftDialog.getByRole('button', { name: /^(Create|Update) Shift$/ });
     this.deleteShiftDialog = page.getByRole('alertdialog', { name: 'Delete Shift' });
+
+    // Add New Leave Type / Edit Leave Type dialog (same fields); row actions are View, Edit, Delete
+    this.leaveDialog = page.getByRole('dialog', { name: /^(Add New|Edit) Leave Type$/ });
+    this.leaveNameInput = this.leaveDialog.getByPlaceholder('e.g., Annual Leave');
+    this.leaveCodeInput = this.leaveDialog.getByPlaceholder('e.g., AL');
+    this.leaveDescriptionInput = this.leaveDialog.getByPlaceholder('Leave type description');
+    this.leavesPerYearInput = this.leaveDialog.getByPlaceholder('e.g., 15');
+    this.leavesPerInstanceInput = this.leaveDialog.getByPlaceholder('e.g., 5');
+    this.leavesPerMonthInput = this.leaveDialog.getByPlaceholder('e.g., 3');
+    this.leaveAllEmployeesCheckbox = this.leaveDialog.getByRole('checkbox', { name: 'All Employees' });
+    this.leaveApprovalSelect = this.leaveDialog.getByRole('combobox').last();
+    this.submitLeaveButton = this.leaveDialog.getByRole('button', { name: /^(Add|Update) Leave Type$/ });
+    this.deleteLeaveDialog = page.getByRole('dialog', { name: 'Delete Leave Type' });
   }
 
   async goto() {
@@ -290,6 +303,64 @@ export class AttendanceConfigurationPage extends AppPage {
     await expect(this.deleteShiftDialog).toContainText(`Are you sure you want to delete ${name}?`);
     await this.deleteShiftDialog.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(this.deleteShiftDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /**
+   * Fills the Add/Edit Leave Type dialog and submits it (other settings keep their defaults).
+   * @param {{ name: string, code: string, description: string, perYear: string,
+   *   perInstance: string, perMonth: string, approval: string }} leave
+   */
+  async fillAndSubmitLeaveType(leave) {
+    await expect(this.leaveDialog).toBeVisible();
+    await this.leaveNameInput.fill(leave.name);
+    await this.leaveCodeInput.fill(leave.code);
+    await this.leaveDescriptionInput.fill(leave.description);
+    await this.leavesPerYearInput.fill(leave.perYear);
+    await this.leavesPerInstanceInput.fill(leave.perInstance);
+    await this.leavesPerMonthInput.fill(leave.perMonth);
+    await this.leaveAllEmployeesCheckbox.check();
+    await this.choose(this.leaveApprovalSelect, leave.approval);
+    await this.submitLeaveButton.click();
+    await expect(this.leaveDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {Parameters<AttendanceConfigurationPage['fillAndSubmitLeaveType']>[0]} leave */
+  async addLeaveType(leave) {
+    await this.addLeaveTypeButton.click();
+    await expect(this.leaveDialog).toHaveAccessibleName('Add New Leave Type');
+    await this.fillAndSubmitLeaveType(leave);
+  }
+
+  /**
+   * Opens the View dialog of a leave type (title "<name> <code>").
+   * @param {string} name
+   */
+  async viewLeaveType(name) {
+    await this.leaveRow(name).getByRole('button').nth(0).click();
+    const dialog = this.page
+      .getByRole('dialog')
+      .filter({ has: this.page.getByRole('heading', { name: 'Basic Details' }) });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  /**
+   * @param {string} currentName
+   * @param {Parameters<AttendanceConfigurationPage['fillAndSubmitLeaveType']>[0]} changes
+   */
+  async editLeaveType(currentName, changes) {
+    await this.leaveRow(currentName).getByRole('button').nth(1).click();
+    await expect(this.leaveDialog).toHaveAccessibleName('Edit Leave Type');
+    await expect(this.leaveNameInput).toHaveValue(currentName);
+    await this.fillAndSubmitLeaveType(changes);
+  }
+
+  /** @param {string} name */
+  async deleteLeaveType(name) {
+    await this.leaveRow(name).getByRole('button').nth(2).click();
+    await expect(this.deleteLeaveDialog).toContainText(name);
+    await this.deleteLeaveDialog.getByRole('button', { name: 'Yes, Delete' }).click();
+    await expect(this.deleteLeaveDialog).toBeHidden({ timeout: 30_000 });
   }
 
   /** @param {string} name leave type name, e.g. 'Marriage Leave' */
