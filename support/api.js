@@ -34,6 +34,8 @@ export class SyncloApi {
     this.createdEmployeeIds = [];
     /** Holidays created in the UI, removed by cleanup() if still there. @type {string[]} */
     this.holidayNamesToCleanup = [];
+    /** Shifts created in the UI, removed by cleanup() if still there. @type {string[]} */
+    this.shiftNamesToCleanup = [];
   }
 
   /**
@@ -184,6 +186,22 @@ export class SyncloApi {
   }
   shifts() {
     return this.get('company-onboarding/shift?pageSize=1000');
+  }
+
+  /** @param {string} name */
+  async shiftByName(name) {
+    return (await this.shifts()).find((/** @type {any} */ s) => s.name.trim() === name);
+  }
+  /** @param {number} shiftId */
+  deleteShift(shiftId) {
+    return this.call('delete', `company-onboarding/shift/${shiftId}`);
+  }
+  /**
+   * A shift a test creates in the UI: cleanup() deletes it if the test didn't get to.
+   * @param {...string} names every name the shift may have (before and after an edit)
+   */
+  removeShiftAfterTest(...names) {
+    this.shiftNamesToCleanup.push(...names);
   }
 
   // ---- attendance configuration ---------------------------------------------
@@ -369,8 +387,9 @@ export class SyncloApi {
   }
 
   /**
-   * Deletes every employee this client created, and any holiday registered with removeHolidayAfterTest().
-   * The `api` fixture calls it after each test, so test runs don't pile up data. Set KEEP_TEST_DATA=1 to keep them for debugging.
+   * Deletes every employee this client created, and any holiday or shift registered with
+   * removeHolidayAfterTest() / removeShiftAfterTest(). The `api` fixture calls it after each test,
+   * so test runs don't pile up data. Set KEEP_TEST_DATA=1 to keep them for debugging.
    */
   async cleanup() {
     if (process.env.KEEP_TEST_DATA) {
@@ -378,7 +397,20 @@ export class SyncloApi {
         console.log(`KEEP_TEST_DATA: kept employees ${this.createdEmployeeIds.join(', ')}`);
       if (this.holidayNamesToCleanup.length)
         console.log(`KEEP_TEST_DATA: kept holidays ${this.holidayNamesToCleanup.join(', ')}`);
+      if (this.shiftNamesToCleanup.length)
+        console.log(`KEEP_TEST_DATA: kept shifts ${this.shiftNamesToCleanup.join(', ')}`);
       return;
+    }
+    const shiftNames = this.shiftNamesToCleanup.splice(0);
+    if (shiftNames.length) {
+      const leftover = (await this.shifts().catch(() => [])).filter((/** @type {any} */ s) =>
+        shiftNames.includes(s.name.trim()),
+      );
+      for (const shift of leftover) {
+        await this.deleteShift(shift.id).catch((error) =>
+          console.warn(`Couldn't delete test shift "${shift.name}": ${error.message}`),
+        );
+      }
     }
     const names = this.holidayNamesToCleanup.splice(0);
     if (names.length) {

@@ -56,6 +56,20 @@ export class AttendanceConfigurationPage extends AppPage {
     this.holidayNotesInput = this.holidayDialog.getByPlaceholder('Additional notes about this holiday');
     this.submitHolidayButton = this.holidayDialog.getByRole('button', { name: /^(Add|Update) Holiday$/ });
     this.deleteHolidayDialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+
+    // Add New Shift / Edit Shift dialog (same fields)
+    this.shiftDialog = page.getByRole('dialog', { name: /^(Add New|Edit) Shift$/ });
+    this.shiftNameInput = this.shiftDialog.getByPlaceholder('e.g., Morning Shift');
+    this.shiftCodeInput = this.shiftDialog.getByPlaceholder('e.g., MS-S');
+    // Comboboxes in dialog order: 0 Shift Type, 1 Break Type (then attendance rule rows)
+    this.shiftTypeSelect = this.shiftDialog.getByRole('combobox').nth(0);
+    this.breakTypeSelect = this.shiftDialog.getByRole('combobox').nth(1);
+    // Time inputs: 0 shift start, 1 shift end, 2 break start
+    this.shiftTimeInputs = this.shiftDialog.locator('input[type=time]');
+    this.breakDurationInput = this.shiftDialog.getByPlaceholder('e.g., 60');
+    this.breakEndInput = this.shiftDialog.getByPlaceholder('Auto-calculated');
+    this.submitShiftButton = this.shiftDialog.getByRole('button', { name: /^(Create|Update) Shift$/ });
+    this.deleteShiftDialog = page.getByRole('alertdialog', { name: 'Delete Shift' });
   }
 
   async goto() {
@@ -223,6 +237,59 @@ export class AttendanceConfigurationPage extends AppPage {
     await expect(this.deleteHolidayDialog).toContainText(`Would you like to delete ${name} from holidays?`);
     await this.deleteHolidayDialog.getByRole('button', { name: 'Yes, Delete' }).click();
     await expect(this.deleteHolidayDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {string} day e.g. 'Sunday' */
+  shiftDayButton(day) {
+    return this.shiftDialog.getByRole('button', { name: day, exact: true });
+  }
+
+  /**
+   * Fills the Add/Edit Shift dialog and submits it. Off days in `toggleDays` are clicked
+   * (on if off, off if on); each selected day keeps its default "Every Week" rule.
+   * @param {{ name: string, code: string, type: string, start: string, end: string,
+   *   toggleDays: string[], breakMinutes: string, breakStart: string, breakEnd: string }} shift
+   *   times 24h "HH:MM"; breakEnd is the auto value the dialog should show, e.g. "2:30 PM"
+   */
+  async fillAndSubmitShift(shift) {
+    await expect(this.shiftDialog).toBeVisible();
+    await this.shiftNameInput.fill(shift.name);
+    await this.shiftCodeInput.fill(shift.code);
+    await this.choose(this.shiftTypeSelect, shift.type);
+    await this.shiftTimeInputs.nth(0).fill(shift.start);
+    await this.shiftTimeInputs.nth(1).fill(shift.end);
+    for (const day of shift.toggleDays) await this.shiftDayButton(day).click();
+    await this.breakDurationInput.fill(shift.breakMinutes);
+    await this.shiftTimeInputs.nth(2).fill(shift.breakStart);
+    await expect(this.breakEndInput).toHaveValue(shift.breakEnd);
+    await this.submitShiftButton.click();
+    await expect(this.shiftDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {Parameters<AttendanceConfigurationPage['fillAndSubmitShift']>[0]} shift */
+  async addShift(shift) {
+    await this.addShiftButton.click();
+    await expect(this.shiftDialog).toHaveAccessibleName('Add New Shift');
+    await this.fillAndSubmitShift(shift);
+  }
+
+  /**
+   * @param {string} currentName
+   * @param {Parameters<AttendanceConfigurationPage['fillAndSubmitShift']>[0]} changes
+   */
+  async editShift(currentName, changes) {
+    await this.card('Shift Setup', currentName).getByRole('button', { name: 'Edit' }).click();
+    await expect(this.shiftDialog).toHaveAccessibleName('Edit Shift');
+    await expect(this.shiftNameInput).toHaveValue(currentName);
+    await this.fillAndSubmitShift(changes);
+  }
+
+  /** @param {string} name */
+  async deleteShift(name) {
+    await this.card('Shift Setup', name).getByRole('button', { name: 'Delete' }).click();
+    await expect(this.deleteShiftDialog).toContainText(`Are you sure you want to delete ${name}?`);
+    await this.deleteShiftDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(this.deleteShiftDialog).toBeHidden({ timeout: 30_000 });
   }
 
   /** @param {string} name leave type name, e.g. 'Marriage Leave' */
