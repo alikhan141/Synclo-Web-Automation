@@ -85,8 +85,11 @@ export class AttendanceConfigurationPage extends AppPage {
     this.deleteLeaveDialog = page.getByRole('dialog', { name: 'Delete Leave Type' });
   }
 
-  async goto() {
-    await this.gotoWithRetry('/attendanceconfiguration', this.tab('Attendance System'), { readyTimeout: 45_000 });
+  /** @param {string} [origin] company origin; defaults to the project's baseURL */
+  async goto(origin = '') {
+    await this.gotoWithRetry(`${origin}/attendanceconfiguration`, this.tab('Attendance System'), {
+      readyTimeout: 45_000,
+    });
   }
 
   /** @param {AttendanceTab} name */
@@ -113,6 +116,21 @@ export class AttendanceConfigurationPage extends AppPage {
     return this.panel('Attendance System')
       .getByRole('button')
       .filter({ has: this.page.getByRole('heading', { name: label, exact: true, level: 3 }) });
+  }
+
+  /**
+   * Saves a tracking method unless it is already the Active one (Confirm Selection changes data).
+   * @param {string} label e.g. 'Portal Tracking'
+   */
+  async saveTrackingMethod(label) {
+    const card = this.methodCard(label);
+    await expect(card).toBeVisible();
+    if ((await card.innerText()).includes('Active')) return;
+    await card.click();
+    const confirm = this.panel('Attendance System').getByRole('button', { name: 'Confirm Selection' });
+    await confirm.click();
+    await expect(confirm).toBeHidden({ timeout: 30_000 });
+    await expect(card).toContainText('Active');
   }
 
   /**

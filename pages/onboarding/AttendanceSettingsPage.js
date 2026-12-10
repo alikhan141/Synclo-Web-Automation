@@ -255,14 +255,24 @@ export class AttendanceSettingsPage extends BasePage {
       .getByRole('switch');
   }
 
-  /** @param {import('@playwright/test').Locator} card */
+  /**
+   * Picks a tracking method and presses Confirm Selection, which saves it.
+   * Returns false when Confirm Selection never shows: new companies show Portal Tracking
+   * as Active by default although nothing is saved (no Check-In until it is).
+   * @param {import('@playwright/test').Locator} card
+   * @returns {Promise<boolean>} whether the method was saved here
+   */
   async selectMethod(card) {
     await card.click();
-    // Without Confirm Selection the card looks chosen but no tracking method is saved,
-    // and the company's header never shows Check-In.
+    const shown = await this.confirmSelectionButton.waitFor({ timeout: 10_000 }).then(
+      () => true,
+      () => false,
+    );
+    if (!shown) return false;
     await this.confirmSelectionButton.click();
     await expect(this.confirmSelectionButton).toBeHidden({ timeout: 30_000 });
     await expect(card).toContainText('Active');
+    return true;
   }
 
   /** @param {string} title */

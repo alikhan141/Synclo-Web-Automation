@@ -11,6 +11,7 @@ import { AttendanceSettingsPage } from '../../pages/onboarding/AttendanceSetting
 import { FinanceSetupPage } from '../../pages/onboarding/FinanceSetupPage.js';
 import { PayrollSetupPage } from '../../pages/onboarding/PayrollSetupPage.js';
 import { LoginPage } from '../../pages/auth/LoginPage.js';
+import { AttendanceConfigurationPage } from '../../pages/manageCompany/attendance/AttendanceConfigurationPage.js';
 import { saveLatestCompany } from '../../support/account.js';
 import { checkKnownBug } from '../../support/knownBugs.js';
 
@@ -73,6 +74,7 @@ function buildCompanyData() {
     phone: `3${ts.slice(-9)}`,
     company,
     website: `https://${company.toLowerCase()}.com`,
+    industry: 'Information Technology',
     password: `${first}@${ts.slice(-6)}x`,
     department: 'Business Development',
     designation: 'Business Development Manager',
@@ -113,6 +115,7 @@ const STEPS = [
   'Payroll Setup › Attendance Based Rules',
   'Payroll Setup › Tax Configuration',
   'Payroll Setup › Preview Payslip',
+  'Attendance Configuration › Tracking method',
 ];
 
 /**
@@ -174,9 +177,9 @@ test.describe('Company onboarding', () => {
       await test.step('Signup on synclo.com', async () => {
         const signup = new SignupPage(page);
         await signup.goto();
-        await signup.enterName(data.fullName);
-        await signup.enterContact(data.email, data.phone);
-        await signup.enterCompany(data.company, data.website);
+        await signup.enterDetails(data.fullName, data.email, data.phone);
+        await signup.enterBusiness(data.company, data.website, data.industry);
+        await signup.chooseAllModules();
         await signup.verifyOtp(OTP_CODE);
 
         // Redirect to the company's own subdomain, captured at runtime
@@ -275,7 +278,15 @@ test.describe('Company onboarding', () => {
 
     await step('Attendance Settings › Attendance System', async () => {
       await attendance.expectAttendanceSystemLoaded();
-      await attendance.selectMethod(attendance.portalTrackingCard);
+      const saved = await attendance.selectMethod(attendance.portalTrackingCard);
+      // Saved afterwards in Attendance Configuration (last step) when this fails.
+      await checkKnownBug(
+        {
+          ticket: null,
+          summary: 'Onboarding shows Portal Tracking as Active without Confirm Selection; no method is saved',
+        },
+        async () => expect(saved, 'Confirm Selection shown and pressed').toBe(true),
+      );
       await expect(attendance.portalConfigTitle).toBeVisible();
 
       // Turn on every Portal Tracking option and fill what they require.
@@ -490,6 +501,13 @@ test.describe('Company onboarding', () => {
       } else {
         console.log('COMPANY_FULL_NAME not set: company not saved for after-login tests');
       }
+    });
+
+    // Without a saved tracking method the header has no Check-In (see the known bug above).
+    await step('Attendance Configuration › Tracking method', async () => {
+      const config = new AttendanceConfigurationPage(page, data.fullName);
+      await config.goto(companyOrigin);
+      await config.saveTrackingMethod('Portal Tracking');
     });
   });
 });
