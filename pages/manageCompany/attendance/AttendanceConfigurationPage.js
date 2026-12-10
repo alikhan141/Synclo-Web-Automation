@@ -45,6 +45,17 @@ export class AttendanceConfigurationPage extends AppPage {
     this.addHolidayButton = this.panel('Company Holidays').getByRole('button', { name: 'Add Holiday', exact: true });
     this.noHolidaysText = this.panel('Company Holidays').getByText('No holidays configured yet');
     this.addFirstHolidayButton = this.panel('Company Holidays').getByRole('button', { name: 'Add First Holiday' });
+    this.holidayRows = this.panel('Company Holidays').getByRole('rowgroup').last().getByRole('row');
+
+    // Add New Holiday / Edit Holiday dialog (same fields)
+    this.holidayDialog = page.getByRole('dialog', { name: /^(Add New|Edit) Holiday$/ });
+    this.holidayNameInput = this.holidayDialog.getByPlaceholder('e.g., Independence Day');
+    this.holidayFromInput = this.holidayDialog.locator('input[type=date]').nth(0);
+    this.holidayToInput = this.holidayDialog.locator('input[type=date]').nth(1);
+    this.holidayTypeSelect = this.holidayDialog.getByRole('combobox');
+    this.holidayNotesInput = this.holidayDialog.getByPlaceholder('Additional notes about this holiday');
+    this.submitHolidayButton = this.holidayDialog.getByRole('button', { name: /^(Add|Update) Holiday$/ });
+    this.deleteHolidayDialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
   }
 
   async goto() {
@@ -137,6 +148,81 @@ export class AttendanceConfigurationPage extends AppPage {
         .filter({ has: this.page.getByRole(role) })
         .last()
     );
+  }
+
+  /** @param {string} name holiday name (the first cell shows it with the notes below) */
+  holidayRow(name) {
+    return this.holidayRows.filter({ has: this.page.getByText(name, { exact: true }) });
+  }
+
+  /**
+   * Paid Holiday / Active Status / Notice switch in the holiday dialog (no accessible names).
+   * @param {'Paid Holiday' | 'Active Status' | 'Send automated notice to employees'} label
+   */
+  holidaySwitch(label) {
+    return this.holidayDialog
+      .locator('div')
+      .filter({ has: this.page.getByText(label, { exact: true }) })
+      .filter({ has: this.page.getByRole('switch') })
+      .last()
+      .getByRole('switch');
+  }
+
+  /**
+   * @param {import('@playwright/test').Locator} toggle
+   * @param {boolean} on
+   */
+  async setSwitch(toggle, on) {
+    if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', String(on));
+  }
+
+  /**
+   * Fills the Add/Edit Holiday dialog and submits it. Audience stays "All Employees";
+   * the notice to employees is always left off.
+   * @param {{ name: string, from: string, to: string, type: string, paid: boolean, notes?: string }} holiday
+   *   dates as YYYY-MM-DD
+   */
+  async fillAndSubmitHoliday({ name, from, to, type, paid, notes = '' }) {
+    await expect(this.holidayDialog).toBeVisible();
+    await this.holidayNameInput.fill(name);
+    await this.holidayFromInput.fill(from);
+    await this.holidayToInput.fill(to);
+    await this.choose(this.holidayTypeSelect, type);
+    await this.setSwitch(this.holidaySwitch('Paid Holiday'), paid);
+    await expect(this.holidaySwitch('Send automated notice to employees')).toHaveAttribute('aria-checked', 'false');
+    await this.holidayNotesInput.fill(notes);
+    await this.submitHolidayButton.click();
+    await expect(this.holidayDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {Parameters<AttendanceConfigurationPage['fillAndSubmitHoliday']>[0]} holiday */
+  async addHoliday(holiday) {
+    await this.panel('Company Holidays')
+      .getByRole('button', { name: /^Add (First )?Holiday$/ })
+      .click();
+    await expect(this.holidayDialog).toHaveAccessibleName('Add New Holiday');
+    await this.fillAndSubmitHoliday(holiday);
+  }
+
+  /**
+   * @param {string} currentName
+   * @param {Parameters<AttendanceConfigurationPage['fillAndSubmitHoliday']>[0]} changes
+   */
+  async editHoliday(currentName, changes) {
+    // Row actions are icon buttons: Edit, then Delete.
+    await this.holidayRow(currentName).getByRole('button').first().click();
+    await expect(this.holidayDialog).toHaveAccessibleName('Edit Holiday');
+    await expect(this.holidayNameInput).toHaveValue(currentName);
+    await this.fillAndSubmitHoliday(changes);
+  }
+
+  /** @param {string} name */
+  async deleteHoliday(name) {
+    await this.holidayRow(name).getByRole('button').last().click();
+    await expect(this.deleteHolidayDialog).toContainText(`Would you like to delete ${name} from holidays?`);
+    await this.deleteHolidayDialog.getByRole('button', { name: 'Yes, Delete' }).click();
+    await expect(this.deleteHolidayDialog).toBeHidden({ timeout: 30_000 });
   }
 
   /** @param {string} name leave type name, e.g. 'Marriage Leave' */

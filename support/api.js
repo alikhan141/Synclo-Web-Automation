@@ -32,6 +32,8 @@ export class SyncloApi {
     this.headers = token ? { Authorization: `Bearer ${token}` } : undefined;
     /** Employees created through this client, removed by cleanup(). @type {number[]} */
     this.createdEmployeeIds = [];
+    /** Holidays created in the UI, removed by cleanup() if still there. @type {string[]} */
+    this.holidayNamesToCleanup = [];
   }
 
   /**
@@ -221,6 +223,24 @@ export class SyncloApi {
   holidays() {
     return this.get('attendance/Holiday/get-all-holiday?PageNumber=1&PageSize=1000&sortOrder=1');
   }
+  holidayTypes() {
+    return this.get('attendance/holidaytype?pageNumber=1');
+  }
+  /** @param {string} name */
+  async holidayByName(name) {
+    return (await this.holidays()).find((/** @type {any} */ h) => h.holidayName === name);
+  }
+  /** @param {number} holidayId */
+  deleteHoliday(holidayId) {
+    return this.call('post', `attendance/Holiday/delete-holiday?holidayId=${holidayId}`);
+  }
+  /**
+   * A holiday a test creates in the UI: cleanup() deletes it if the test didn't get to.
+   * @param {...string} names every name the holiday may have (before and after an edit)
+   */
+  removeHolidayAfterTest(...names) {
+    this.holidayNamesToCleanup.push(...names);
+  }
   payrollGroups() {
     return this.get('company-onboarding/payrollgroup?pageSize=1000');
   }
@@ -349,14 +369,27 @@ export class SyncloApi {
   }
 
   /**
-   * Deletes every employee this client created. The `api` fixture calls it after each test,
-   * so test runs don't pile up employees. Set KEEP_TEST_DATA=1 to keep them for debugging.
+   * Deletes every employee this client created, and any holiday registered with removeHolidayAfterTest().
+   * The `api` fixture calls it after each test, so test runs don't pile up data. Set KEEP_TEST_DATA=1 to keep them for debugging.
    */
   async cleanup() {
     if (process.env.KEEP_TEST_DATA) {
       if (this.createdEmployeeIds.length)
         console.log(`KEEP_TEST_DATA: kept employees ${this.createdEmployeeIds.join(', ')}`);
+      if (this.holidayNamesToCleanup.length)
+        console.log(`KEEP_TEST_DATA: kept holidays ${this.holidayNamesToCleanup.join(', ')}`);
       return;
+    }
+    const names = this.holidayNamesToCleanup.splice(0);
+    if (names.length) {
+      const leftover = (await this.holidays().catch(() => [])).filter((/** @type {any} */ h) =>
+        names.includes(h.holidayName),
+      );
+      for (const holiday of leftover) {
+        await this.deleteHoliday(holiday.holidayId ?? holiday.id).catch((error) =>
+          console.warn(`Couldn't delete test holiday "${holiday.holidayName}": ${error.message}`),
+        );
+      }
     }
     for (const id of this.createdEmployeeIds.splice(0)) {
       await this.deleteEmployee(id).catch((error) =>
