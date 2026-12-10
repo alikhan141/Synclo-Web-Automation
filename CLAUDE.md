@@ -14,6 +14,12 @@
 - Use a unique company name and email each run (timestamp). The phone number must be unique too.
 - Keep `--disable-http2` in playwright.config.js: synclo.com intermittently fails with ERR_HTTP2_PROTOCOL_ERROR.
 
+## Branches
+
+- `QA-Development` is the owner's working branch; `main` is release. `QA-Sherry` is the colleague's branch.
+- Check `git branch --show-current` before committing. On `QA-Sherry`, commit and push only to `QA-Sherry`; never push, merge or force-push to `QA-Development` or `main` from it. Changes reach `QA-Development` through a pull request the owner reviews.
+- Branch protection on both: pull request with 1 approval and a passing "Lint and format" check; no force-push or deletion. Only the admin can push directly.
+
 ## Onboarding tests
 
 - All onboarding steps live in one test in tests/onboarding/companyOnboarding.spec.js. Never create a separate spec file per step or card: each stage needs the previous one completed on the same company, and every signup creates a new company.
@@ -30,7 +36,7 @@
 - A check that fails because of a known app bug goes through `checkKnownBug()` (support/knownBugs.js) with its KAN ticket, not `expect.soft`, so runs stay green and the report lists the bug.
 - Random names and passwords come from support/testData.js (`randomPerson()`, `employeePassword()`). Don't define name lists in a spec.
 - Create test data through the `api` fixture (support/api.js, `SyncloApi`), not through UI forms, unless the form itself is under test. Add new endpoints to SyncloApi, copying the payload the web app sends.
-- Test data is removed after each test: the `api` fixture calls `api.cleanup()`, which deletes what that client created (employees so far). When adding a new create method, record the id and delete it in `cleanup()`. `KEEP_TEST_DATA=1` keeps the data for debugging.
+- Test data is removed after each test: the `api` fixture calls `api.cleanup()`, which deletes what that client created (employees, and holidays registered with `removeHolidayAfterTest()`). When adding a new create method, record the id and delete it in `cleanup()`. `KEEP_TEST_DATA=1` keeps the data for debugging.
 - Run `npm run lint` and `npm run format` before committing.
 - Expected sidebar items and optional buttons per account type live in support/profiles.js (`profile` fixture). Assert from the profile; don't skip checks with `if (isVisible())`.
 - The onboarding test saves the finished company to playwright/.auth/latest-company.json. After-login tests use it by default; `ACCOUNT=env` switches to the .env login.

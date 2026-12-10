@@ -1,9 +1,10 @@
 name: Tests
 
 on:
-  # Nightly at 02:00 Pakistan time (21:00 UTC).
+  # Nightly around 01:37 Pakistan time (20:37 UTC). An odd minute: GitHub delays runs set on the hour.
+  # Scheduled runs use the default branch (QA-Development).
   schedule:
-    - cron: '0 21 * * *'
+    - cron: '37 20 * * *'
   # "Run workflow" button on the Actions tab.
   workflow_dispatch:
     inputs:
