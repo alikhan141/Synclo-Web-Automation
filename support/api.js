@@ -36,7 +36,7 @@ export class SyncloApi {
      * Names of records a test creates in the UI; cleanup() deletes any that still exist.
      * @type {Record<'shift' | 'leaveType' | 'holiday', string[]>}
      */
-    this.namesToCleanup = { shift: [], leaveType: [], holiday: [] };
+    this.namesToCleanup = { shift: [], leaveType: [], holiday: [], breakType: [] };
   }
 
   /**
@@ -225,6 +225,21 @@ export class SyncloApi {
   breakCategories() {
     return this.get('company-onboarding/breakcategory?pageSize=1000');
   }
+  /** @param {string} name */
+  async breakTypeByName(name) {
+    return (await this.breakCategories()).find((/** @type {any} */ b) => b.name.trim() === name);
+  }
+  /** @param {number} breakTypeId */
+  deleteBreakType(breakTypeId) {
+    return this.call('delete', `company-onboarding/breakcategory/${breakTypeId}`);
+  }
+  /**
+   * A break type a test creates in the UI: cleanup() deletes it if the test didn't get to.
+   * @param {...string} names every name it may have (before and after an edit)
+   */
+  removeBreakTypeAfterTest(...names) {
+    this.namesToCleanup.breakType.push(...names);
+  }
   /** The newest Attendance Rules record (each save adds one; the page shows the latest). */
   async attendanceRules() {
     return newest(await this.get('configuration/attendancerulesconfiguration?pageNumber=1&pageSize=1000'));
@@ -404,12 +419,17 @@ export class SyncloApi {
 
   /**
    * Deletes every employee this client created, and any shift, leave type or holiday registered with
-   * removeShiftAfterTest() / removeLeaveTypeAfterTest() / removeHolidayAfterTest(). The `api` fixture
+   * removeShiftAfterTest() / removeLeaveTypeAfterTest() / removeHolidayAfterTest() / removeBreakTypeAfterTest(). The `api` fixture
    * calls it after each test, so test runs don't pile up data. Set KEEP_TEST_DATA=1 to keep them for debugging.
    */
   async cleanup() {
     /** How to list, name and delete each kind of record registered by name. */
     const kinds = {
+      breakType: {
+        list: () => this.breakCategories(),
+        nameOf: (/** @type {any} */ b) => b.name.trim(),
+        remove: (/** @type {any} */ b) => this.deleteBreakType(b.id),
+      },
       shift: {
         list: () => this.shifts(),
         nameOf: (/** @type {any} */ s) => s.name.trim(),
