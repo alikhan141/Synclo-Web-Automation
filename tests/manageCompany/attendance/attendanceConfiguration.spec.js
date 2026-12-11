@@ -16,7 +16,9 @@ const duration = (/** @type {number} */ hours) => `${Math.floor(hours)}h ${Math.
 const labelled = (label, value) => new RegExp(`${label}:\\s*${String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
 /** API value of Discrepancy Approval Authority → the option the dropdown shows. */
+// discrepancyApprovalLevel is saved as a code (older companies) or as the label itself (new signups).
 const APPROVAL_AUTHORITY = { HR: 'HR Only' };
+const APPROVAL_LABELS = ['Reporting Authority Only', 'Reporting Authority then HR', 'HR Only'];
 
 test('attendance configuration shows the saved tracking method, shifts, breaks, rules, leaves and holidays', async ({
   api,
@@ -55,10 +57,8 @@ test('attendance configuration shows the saved tracking method, shifts, breaks, 
     await expect(att.trackingMethodTitle).toBeVisible();
     await expect(att.defaultMethodNote).toBeVisible();
 
-    await checkKnownBug(
-      { ticket: null, summary: 'Onboarding saves no attendance tracking method (get-attendance-tracking-method 500)' },
-      async () => expect(config.trackingMethodId, 'attendanceconfig.trackingMethodId').not.toBeNull(),
-    );
+    // Without a saved method the header has no Check-In (onboarding must press Confirm Selection).
+    expect(config.trackingMethodId, 'attendanceconfig.trackingMethodId (tracking method saved)').not.toBeNull();
     for (const method of methods) {
       const card = att.methodCard(method.label);
       await expect(card, method.label).toBeVisible();
@@ -178,10 +178,21 @@ test('attendance configuration shows the saved tracking method, shifts, breaks, 
       );
     }
     if (rules.discrepancyApprovalRequired) {
-      const authority =
-        APPROVAL_AUTHORITY[/** @type {keyof typeof APPROVAL_AUTHORITY} */ (rules.discrepancyApprovalLevel)];
-      expect(authority, `dropdown label for discrepancyApprovalLevel "${rules.discrepancyApprovalLevel}"`).toBeTruthy();
-      await expect(att.dropdown('Attendance Rules', 'Discrepancy Approval Authority')).toHaveText(authority);
+      const level = rules.discrepancyApprovalLevel;
+      const savedAsLabel = APPROVAL_LABELS.includes(level);
+      const authority = savedAsLabel
+        ? level
+        : APPROVAL_AUTHORITY[/** @type {keyof typeof APPROVAL_AUTHORITY} */ (level)];
+      expect(authority, `dropdown label for discrepancyApprovalLevel "${level}"`).toBeTruthy();
+      const authorityDropdown = att.dropdown('Attendance Rules', 'Discrepancy Approval Authority');
+      if (savedAsLabel) {
+        await checkKnownBug(
+          { ticket: null, summary: 'Discrepancy Approval Authority shows empty when saved as a label by onboarding' },
+          async () => expect(authorityDropdown).toHaveText(authority, { timeout: 5_000 }),
+        );
+      } else {
+        await expect(authorityDropdown).toHaveText(authority);
+      }
     }
   });
 

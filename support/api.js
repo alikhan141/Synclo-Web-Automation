@@ -32,8 +32,11 @@ export class SyncloApi {
     this.headers = token ? { Authorization: `Bearer ${token}` } : undefined;
     /** Employees created through this client, removed by cleanup(). @type {number[]} */
     this.createdEmployeeIds = [];
-    /** Holidays created in the UI, removed by cleanup() if still there. @type {string[]} */
-    this.holidayNamesToCleanup = [];
+    /**
+     * Names of records a test creates in the UI; cleanup() deletes any that still exist.
+     * @type {Record<'shift' | 'leaveType' | 'holiday', string[]>}
+     */
+    this.namesToCleanup = { shift: [], leaveType: [], holiday: [], breakType: [] };
   }
 
   /**
@@ -186,6 +189,22 @@ export class SyncloApi {
     return this.get('company-onboarding/shift?pageSize=1000');
   }
 
+  /** @param {string} name */
+  async shiftByName(name) {
+    return (await this.shifts()).find((/** @type {any} */ s) => s.name.trim() === name);
+  }
+  /** @param {number} shiftId */
+  deleteShift(shiftId) {
+    return this.call('delete', `company-onboarding/shift/${shiftId}`);
+  }
+  /**
+   * A shift a test creates in the UI: cleanup() deletes it if the test didn't get to.
+   * @param {...string} names every name the shift may have (before and after an edit)
+   */
+  removeShiftAfterTest(...names) {
+    this.namesToCleanup.shift.push(...names);
+  }
+
   // ---- attendance configuration ---------------------------------------------
 
   /** Attendance System settings: trackingMethodId, geo-fence, IP restriction, face verification. */
@@ -206,6 +225,21 @@ export class SyncloApi {
   breakCategories() {
     return this.get('company-onboarding/breakcategory?pageSize=1000');
   }
+  /** @param {string} name */
+  async breakTypeByName(name) {
+    return (await this.breakCategories()).find((/** @type {any} */ b) => b.name.trim() === name);
+  }
+  /** @param {number} breakTypeId */
+  deleteBreakType(breakTypeId) {
+    return this.call('delete', `company-onboarding/breakcategory/${breakTypeId}`);
+  }
+  /**
+   * A break type a test creates in the UI: cleanup() deletes it if the test didn't get to.
+   * @param {...string} names every name it may have (before and after an edit)
+   */
+  removeBreakTypeAfterTest(...names) {
+    this.namesToCleanup.breakType.push(...names);
+  }
   /** The newest Attendance Rules record (each save adds one; the page shows the latest). */
   async attendanceRules() {
     return newest(await this.get('configuration/attendancerulesconfiguration?pageNumber=1&pageSize=1000'));
@@ -216,6 +250,21 @@ export class SyncloApi {
   }
   leaveTypes() {
     return this.get('attendance/leavetype?pageNumber=1&pageSize=1000');
+  }
+  /** @param {string} name */
+  async leaveTypeByName(name) {
+    return (await this.leaveTypes()).find((/** @type {any} */ l) => l.name.trim() === name);
+  }
+  /** @param {number} leaveTypeId */
+  deleteLeaveType(leaveTypeId) {
+    return this.call('delete', `attendance/leavetype/${leaveTypeId}`);
+  }
+  /**
+   * A leave type a test creates in the UI: cleanup() deletes it if the test didn't get to.
+   * @param {...string} names every name it may have (before and after an edit)
+   */
+  removeLeaveTypeAfterTest(...names) {
+    this.namesToCleanup.leaveType.push(...names);
   }
   accrualMethods() {
     return this.get('attendance/accrualmethod?pageNumber=1');
@@ -239,7 +288,7 @@ export class SyncloApi {
    * @param {...string} names every name the holiday may have (before and after an edit)
    */
   removeHolidayAfterTest(...names) {
-    this.holidayNamesToCleanup.push(...names);
+    this.namesToCleanup.holiday.push(...names);
   }
   payrollGroups() {
     return this.get('company-onboarding/payrollgroup?pageSize=1000');
@@ -369,25 +418,48 @@ export class SyncloApi {
   }
 
   /**
-   * Deletes every employee this client created, and any holiday registered with removeHolidayAfterTest().
-   * The `api` fixture calls it after each test, so test runs don't pile up data. Set KEEP_TEST_DATA=1 to keep them for debugging.
+   * Deletes every employee this client created, and any shift, leave type or holiday registered with
+   * removeShiftAfterTest() / removeLeaveTypeAfterTest() / removeHolidayAfterTest() / removeBreakTypeAfterTest(). The `api` fixture
+   * calls it after each test, so test runs don't pile up data. Set KEEP_TEST_DATA=1 to keep them for debugging.
    */
   async cleanup() {
+    /** How to list, name and delete each kind of record registered by name. */
+    const kinds = {
+      breakType: {
+        list: () => this.breakCategories(),
+        nameOf: (/** @type {any} */ b) => b.name.trim(),
+        remove: (/** @type {any} */ b) => this.deleteBreakType(b.id),
+      },
+      shift: {
+        list: () => this.shifts(),
+        nameOf: (/** @type {any} */ s) => s.name.trim(),
+        remove: (/** @type {any} */ s) => this.deleteShift(s.id),
+      },
+      leaveType: {
+        list: () => this.leaveTypes(),
+        nameOf: (/** @type {any} */ l) => l.name.trim(),
+        remove: (/** @type {any} */ l) => this.deleteLeaveType(l.id),
+      },
+      holiday: {
+        list: () => this.holidays(),
+        nameOf: (/** @type {any} */ h) => h.holidayName,
+        remove: (/** @type {any} */ h) => this.deleteHoliday(h.holidayId ?? h.id),
+      },
+    };
     if (process.env.KEEP_TEST_DATA) {
       if (this.createdEmployeeIds.length)
         console.log(`KEEP_TEST_DATA: kept employees ${this.createdEmployeeIds.join(', ')}`);
-      if (this.holidayNamesToCleanup.length)
-        console.log(`KEEP_TEST_DATA: kept holidays ${this.holidayNamesToCleanup.join(', ')}`);
+      for (const [kind, names] of Object.entries(this.namesToCleanup))
+        if (names.length) console.log(`KEEP_TEST_DATA: kept ${kind} ${names.join(', ')}`);
       return;
     }
-    const names = this.holidayNamesToCleanup.splice(0);
-    if (names.length) {
-      const leftover = (await this.holidays().catch(() => [])).filter((/** @type {any} */ h) =>
-        names.includes(h.holidayName),
-      );
-      for (const holiday of leftover) {
-        await this.deleteHoliday(holiday.holidayId ?? holiday.id).catch((error) =>
-          console.warn(`Couldn't delete test holiday "${holiday.holidayName}": ${error.message}`),
+    for (const [kind, { list, nameOf, remove }] of Object.entries(kinds)) {
+      const names = this.namesToCleanup[/** @type {keyof typeof kinds} */ (kind)].splice(0);
+      if (!names.length) continue;
+      const leftover = (await list().catch(() => [])).filter((/** @type {any} */ item) => names.includes(nameOf(item)));
+      for (const item of leftover) {
+        await remove(item).catch((error) =>
+          console.warn(`Couldn't delete test ${kind} "${nameOf(item)}": ${error.message}`),
         );
       }
     }

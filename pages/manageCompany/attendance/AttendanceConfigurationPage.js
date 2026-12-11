@@ -56,10 +56,49 @@ export class AttendanceConfigurationPage extends AppPage {
     this.holidayNotesInput = this.holidayDialog.getByPlaceholder('Additional notes about this holiday');
     this.submitHolidayButton = this.holidayDialog.getByRole('button', { name: /^(Add|Update) Holiday$/ });
     this.deleteHolidayDialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+
+    // Add New Shift / Edit Shift dialog (same fields)
+    this.shiftDialog = page.getByRole('dialog', { name: /^(Add New|Edit) Shift$/ });
+    this.shiftNameInput = this.shiftDialog.getByPlaceholder('e.g., Morning Shift');
+    this.shiftCodeInput = this.shiftDialog.getByPlaceholder('e.g., MS-S');
+    // Comboboxes in dialog order: 0 Shift Type, 1 Break Type (then attendance rule rows)
+    this.shiftTypeSelect = this.shiftDialog.getByRole('combobox').nth(0);
+    this.breakTypeSelect = this.shiftDialog.getByRole('combobox').nth(1);
+    // Time inputs: 0 shift start, 1 shift end, 2 break start
+    this.shiftTimeInputs = this.shiftDialog.locator('input[type=time]');
+    this.breakDurationInput = this.shiftDialog.getByPlaceholder('e.g., 60');
+    this.breakEndInput = this.shiftDialog.getByPlaceholder('Auto-calculated');
+    this.submitShiftButton = this.shiftDialog.getByRole('button', { name: /^(Create|Update) Shift$/ });
+    this.deleteShiftDialog = page.getByRole('alertdialog', { name: 'Delete Shift' });
+
+    // Add New Break Type / Edit Break Type dialog (same fields). The API builds a code from the
+    // title and rejects codes over 20 characters, so keep titles short.
+    this.breakDialog = page.getByRole('dialog', { name: /^(Add New|Edit) Break Type$/ });
+    this.breakTitleInput = this.breakDialog.getByPlaceholder('e.g., Lunch Break');
+    this.breakIconInput = this.breakDialog.locator('input[type=file]');
+    this.breakAllowanceInput = this.breakDialog.getByRole('spinbutton');
+    this.submitBreakButton = this.breakDialog.getByRole('button', { name: /^(Add|Update) Break Type$/ });
+    this.deleteBreakDialog = page.getByRole('alertdialog', { name: 'Delete Break Category' });
+
+    // Add New Leave Type / Edit Leave Type dialog (same fields); row actions are View, Edit, Delete
+    this.leaveDialog = page.getByRole('dialog', { name: /^(Add New|Edit) Leave Type$/ });
+    this.leaveNameInput = this.leaveDialog.getByPlaceholder('e.g., Annual Leave');
+    this.leaveCodeInput = this.leaveDialog.getByPlaceholder('e.g., AL');
+    this.leaveDescriptionInput = this.leaveDialog.getByPlaceholder('Leave type description');
+    this.leavesPerYearInput = this.leaveDialog.getByPlaceholder('e.g., 15');
+    this.leavesPerInstanceInput = this.leaveDialog.getByPlaceholder('e.g., 5');
+    this.leavesPerMonthInput = this.leaveDialog.getByPlaceholder('e.g., 3');
+    this.leaveAllEmployeesCheckbox = this.leaveDialog.getByRole('checkbox', { name: 'All Employees' });
+    this.leaveApprovalSelect = this.leaveDialog.getByRole('combobox').last();
+    this.submitLeaveButton = this.leaveDialog.getByRole('button', { name: /^(Add|Update) Leave Type$/ });
+    this.deleteLeaveDialog = page.getByRole('dialog', { name: 'Delete Leave Type' });
   }
 
-  async goto() {
-    await this.gotoWithRetry('/attendanceconfiguration', this.tab('Attendance System'), { readyTimeout: 45_000 });
+  /** @param {string} [origin] company origin; defaults to the project's baseURL */
+  async goto(origin = '') {
+    await this.gotoWithRetry(`${origin}/attendanceconfiguration`, this.tab('Attendance System'), {
+      readyTimeout: 45_000,
+    });
   }
 
   /** @param {AttendanceTab} name */
@@ -86,6 +125,21 @@ export class AttendanceConfigurationPage extends AppPage {
     return this.panel('Attendance System')
       .getByRole('button')
       .filter({ has: this.page.getByRole('heading', { name: label, exact: true, level: 3 }) });
+  }
+
+  /**
+   * Saves a tracking method unless it is already the Active one (Confirm Selection changes data).
+   * @param {string} label e.g. 'Portal Tracking'
+   */
+  async saveTrackingMethod(label) {
+    const card = this.methodCard(label);
+    await expect(card).toBeVisible();
+    if ((await card.innerText()).includes('Active')) return;
+    await card.click();
+    const confirm = this.panel('Attendance System').getByRole('button', { name: 'Confirm Selection' });
+    await confirm.click();
+    await expect(confirm).toBeHidden({ timeout: 30_000 });
+    await expect(card).toContainText('Active');
   }
 
   /**
@@ -160,7 +214,17 @@ export class AttendanceConfigurationPage extends AppPage {
    * @param {'Paid Holiday' | 'Active Status' | 'Send automated notice to employees'} label
    */
   holidaySwitch(label) {
-    return this.holidayDialog
+    return this.#dialogSwitch(this.holidayDialog, label);
+  }
+
+  /** @param {'Is Paid Break' | 'Active'} label */
+  breakSwitch(label) {
+    return this.#dialogSwitch(this.breakDialog, label);
+  }
+
+  /** @param {import('@playwright/test').Locator} dialog @param {string} label */
+  #dialogSwitch(dialog, label) {
+    return dialog
       .locator('div')
       .filter({ has: this.page.getByText(label, { exact: true }) })
       .filter({ has: this.page.getByRole('switch') })
@@ -223,6 +287,162 @@ export class AttendanceConfigurationPage extends AppPage {
     await expect(this.deleteHolidayDialog).toContainText(`Would you like to delete ${name} from holidays?`);
     await this.deleteHolidayDialog.getByRole('button', { name: 'Yes, Delete' }).click();
     await expect(this.deleteHolidayDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {string} day e.g. 'Sunday' */
+  shiftDayButton(day) {
+    return this.shiftDialog.getByRole('button', { name: day, exact: true });
+  }
+
+  /**
+   * Fills the Add/Edit Shift dialog and submits it. Off days in `toggleDays` are clicked
+   * (on if off, off if on); each selected day keeps its default "Every Week" rule.
+   * @param {{ name: string, code: string, type: string, start: string, end: string,
+   *   toggleDays: string[], breakMinutes: string, breakStart: string, breakEnd: string }} shift
+   *   times 24h "HH:MM"; breakEnd is the auto value the dialog should show, e.g. "2:30 PM"
+   */
+  async fillAndSubmitShift(shift) {
+    await expect(this.shiftDialog).toBeVisible();
+    await this.shiftNameInput.fill(shift.name);
+    await this.shiftCodeInput.fill(shift.code);
+    await this.choose(this.shiftTypeSelect, shift.type);
+    await this.shiftTimeInputs.nth(0).fill(shift.start);
+    await this.shiftTimeInputs.nth(1).fill(shift.end);
+    for (const day of shift.toggleDays) await this.shiftDayButton(day).click();
+    await this.breakDurationInput.fill(shift.breakMinutes);
+    await this.shiftTimeInputs.nth(2).fill(shift.breakStart);
+    await expect(this.breakEndInput).toHaveValue(shift.breakEnd);
+    await this.submitShiftButton.click();
+    await expect(this.shiftDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {Parameters<AttendanceConfigurationPage['fillAndSubmitShift']>[0]} shift */
+  async addShift(shift) {
+    await this.addShiftButton.click();
+    await expect(this.shiftDialog).toHaveAccessibleName('Add New Shift');
+    await this.fillAndSubmitShift(shift);
+  }
+
+  /**
+   * @param {string} currentName
+   * @param {Parameters<AttendanceConfigurationPage['fillAndSubmitShift']>[0]} changes
+   */
+  async editShift(currentName, changes) {
+    await this.card('Shift Setup', currentName).getByRole('button', { name: 'Edit' }).click();
+    await expect(this.shiftDialog).toHaveAccessibleName('Edit Shift');
+    await expect(this.shiftNameInput).toHaveValue(currentName);
+    await this.fillAndSubmitShift(changes);
+  }
+
+  /** @param {string} name */
+  async deleteShift(name) {
+    await this.card('Shift Setup', name).getByRole('button', { name: 'Delete' }).click();
+    await expect(this.deleteShiftDialog).toContainText(`Are you sure you want to delete ${name}?`);
+    await this.deleteShiftDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(this.deleteShiftDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /**
+   * Fills the Add/Edit Break Type dialog and submits it. The icon is only uploaded when given
+   * (editing keeps the current one).
+   * @param {{ title: string, maxMinutes: string, paid: boolean, active: boolean, icon?: string }} breakType
+   */
+  async fillAndSubmitBreakType(breakType) {
+    await expect(this.breakDialog).toBeVisible();
+    await this.breakTitleInput.fill(breakType.title);
+    if (breakType.icon) await this.breakIconInput.setInputFiles(breakType.icon);
+    await this.breakAllowanceInput.fill(breakType.maxMinutes);
+    await this.setSwitch(this.breakSwitch('Is Paid Break'), breakType.paid);
+    await this.setSwitch(this.breakSwitch('Active'), breakType.active);
+    await this.submitBreakButton.click();
+    await expect(this.breakDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {Parameters<AttendanceConfigurationPage['fillAndSubmitBreakType']>[0]} breakType */
+  async addBreakType(breakType) {
+    await this.addBreakTypeButton.click();
+    await expect(this.breakDialog).toHaveAccessibleName('Add New Break Type');
+    await this.fillAndSubmitBreakType(breakType);
+  }
+
+  /**
+   * @param {string} currentTitle
+   * @param {Parameters<AttendanceConfigurationPage['fillAndSubmitBreakType']>[0]} changes
+   */
+  async editBreakType(currentTitle, changes) {
+    await this.card('Break Setup', currentTitle).getByRole('button', { name: 'Edit' }).click();
+    await expect(this.breakDialog).toHaveAccessibleName('Edit Break Type');
+    await expect(this.breakTitleInput).toHaveValue(currentTitle);
+    await this.fillAndSubmitBreakType(changes);
+  }
+
+  /** Opens the delete confirmation for a break type (confirm with confirmBreakTypeDelete). @param {string} title */
+  async openBreakTypeDelete(title) {
+    await this.card('Break Setup', title).getByRole('button', { name: 'Delete' }).click();
+    await expect(this.deleteBreakDialog).toBeVisible();
+  }
+
+  async confirmBreakTypeDelete() {
+    await this.deleteBreakDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(this.deleteBreakDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /**
+   * Fills the Add/Edit Leave Type dialog and submits it (other settings keep their defaults).
+   * @param {{ name: string, code: string, description: string, perYear: string,
+   *   perInstance: string, perMonth: string, approval: string }} leave
+   */
+  async fillAndSubmitLeaveType(leave) {
+    await expect(this.leaveDialog).toBeVisible();
+    await this.leaveNameInput.fill(leave.name);
+    await this.leaveCodeInput.fill(leave.code);
+    await this.leaveDescriptionInput.fill(leave.description);
+    await this.leavesPerYearInput.fill(leave.perYear);
+    await this.leavesPerInstanceInput.fill(leave.perInstance);
+    await this.leavesPerMonthInput.fill(leave.perMonth);
+    await this.leaveAllEmployeesCheckbox.check();
+    await this.choose(this.leaveApprovalSelect, leave.approval);
+    await this.submitLeaveButton.click();
+    await expect(this.leaveDialog).toBeHidden({ timeout: 30_000 });
+  }
+
+  /** @param {Parameters<AttendanceConfigurationPage['fillAndSubmitLeaveType']>[0]} leave */
+  async addLeaveType(leave) {
+    await this.addLeaveTypeButton.click();
+    await expect(this.leaveDialog).toHaveAccessibleName('Add New Leave Type');
+    await this.fillAndSubmitLeaveType(leave);
+  }
+
+  /**
+   * Opens the View dialog of a leave type (title "<name> <code>").
+   * @param {string} name
+   */
+  async viewLeaveType(name) {
+    await this.leaveRow(name).getByRole('button').nth(0).click();
+    const dialog = this.page
+      .getByRole('dialog')
+      .filter({ has: this.page.getByRole('heading', { name: 'Basic Details' }) });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  /**
+   * @param {string} currentName
+   * @param {Parameters<AttendanceConfigurationPage['fillAndSubmitLeaveType']>[0]} changes
+   */
+  async editLeaveType(currentName, changes) {
+    await this.leaveRow(currentName).getByRole('button').nth(1).click();
+    await expect(this.leaveDialog).toHaveAccessibleName('Edit Leave Type');
+    await expect(this.leaveNameInput).toHaveValue(currentName);
+    await this.fillAndSubmitLeaveType(changes);
+  }
+
+  /** @param {string} name */
+  async deleteLeaveType(name) {
+    await this.leaveRow(name).getByRole('button').nth(2).click();
+    await expect(this.deleteLeaveDialog).toContainText(name);
+    await this.deleteLeaveDialog.getByRole('button', { name: 'Yes, Delete' }).click();
+    await expect(this.deleteLeaveDialog).toBeHidden({ timeout: 30_000 });
   }
 
   /** @param {string} name leave type name, e.g. 'Marriage Leave' */

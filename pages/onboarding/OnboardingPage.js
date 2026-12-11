@@ -63,7 +63,8 @@ export class OnboardingPage extends BasePage {
   async openExisting(origin) {
     await this.page.goto(`${origin}/onboardingwizard`, { waitUntil: 'domcontentloaded' });
     const wizardHeading = this.page.getByRole('heading', { name: 'Company Onboarding', level: 1 });
-    await this.reloadUntilVisible(wizardHeading, this.loadError);
+    // An open welcome dialog marks the wizard aria-hidden, so its heading isn't found by role.
+    await this.reloadUntilVisible(wizardHeading.or(this.welcomeDialog), this.loadError);
     if (await this.closeDialogButton.isVisible().catch(() => false)) {
       await this.closeDialogButton.click();
       await expect(this.welcomeDialog).toBeHidden();

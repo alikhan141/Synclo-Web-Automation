@@ -25,6 +25,8 @@ export class AttendanceSettingsPage extends BasePage {
     this.biometricDeviceCard = this.methodCard('Biometric Device');
     this.hybridCard = this.methodCard('Hybrid (Biometric + Portal)');
     this.portalConfigTitle = this.attendanceSystemPanel.getByText('Portal Tracking Configuration');
+    // Picking a method shows "Changing from: None to …"; it isn't saved until this is pressed.
+    this.confirmSelectionButton = this.attendanceSystemPanel.getByRole('button', { name: 'Confirm Selection' });
 
     // Portal Tracking Configuration switches (no accessible names; each sits in a row with its title)
     this.portalSwitchTitles = [
@@ -253,10 +255,24 @@ export class AttendanceSettingsPage extends BasePage {
       .getByRole('switch');
   }
 
-  /** @param {import('@playwright/test').Locator} card */
+  /**
+   * Picks a tracking method and presses Confirm Selection, which saves it.
+   * Returns false when Confirm Selection never shows: new companies show Portal Tracking
+   * as Active by default although nothing is saved (no Check-In until it is).
+   * @param {import('@playwright/test').Locator} card
+   * @returns {Promise<boolean>} whether the method was saved here
+   */
   async selectMethod(card) {
     await card.click();
+    const shown = await this.confirmSelectionButton.waitFor({ timeout: 10_000 }).then(
+      () => true,
+      () => false,
+    );
+    if (!shown) return false;
+    await this.confirmSelectionButton.click();
+    await expect(this.confirmSelectionButton).toBeHidden({ timeout: 30_000 });
     await expect(card).toContainText('Active');
+    return true;
   }
 
   /** @param {string} title */
